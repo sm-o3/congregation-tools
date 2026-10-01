@@ -69,19 +69,51 @@ export const useAuthStore = defineStore('auth', () => {
     })
 
     const resolveUserPublisher = async (name) => {
-        if (!name) return
         try {
-            const pubSnap = await getDocs(collection(db, 'publishers'))
-            const target = name.trim().toLowerCase()
-            const found = pubSnap.docs.find(d => {
-                const pName = (d.data().name || '').trim().toLowerCase()
-                return pName === target
-            })
-            if (found) {
-                userPublisherId.value = found.id
+            if (!userGroupId.value && userPublisherId.value && userPublisherId.value !== 'host_admin') {
+                const pubDoc = await getDoc(doc(db, 'publishers', userPublisherId.value))
+                if (pubDoc.exists() && pubDoc.data().groupId) {
+                    userGroupId.value = pubDoc.data().groupId
+                }
+            }
+
+            if (!userPublisherId.value && (name || user.value)) {
+                const pubSnap = await getDocs(collection(db, 'publishers'))
+                const target = (name || '').trim().toLowerCase()
+                const altTarget = (user.value?.displayName || '').trim().toLowerCase()
+                const found = pubSnap.docs.find(d => {
+                    const pName = (d.data().name || '').trim().toLowerCase()
+                    return (target && pName === target) || (altTarget && pName === altTarget)
+                })
+                if (found) {
+                    userPublisherId.value = found.id
+                    if (!userGroupId.value && found.data().groupId) {
+                        userGroupId.value = found.data().groupId
+                    }
+                }
+            }
+
+            // Fallback: If group is still not resolved, check groups collection
+            if (!userGroupId.value) {
+                const groupsSnap = await getDocs(collection(db, 'groups'))
+                const pubId = userPublisherId.value
+                const target = (name || '').trim().toLowerCase()
+                const altTarget = (user.value?.displayName || '').trim().toLowerCase()
+                const gFound = groupsSnap.docs.find(gDoc => {
+                    const gData = gDoc.data()
+                    if (pubId && Array.isArray(gData.members) && gData.members.includes(pubId)) return true
+                    if (target && gData.overseer && gData.overseer.trim().toLowerCase() === target) return true
+                    if (target && gData.assistant && gData.assistant.trim().toLowerCase() === target) return true
+                    if (altTarget && gData.overseer && gData.overseer.trim().toLowerCase() === altTarget) return true
+                    if (altTarget && gData.assistant && gData.assistant.trim().toLowerCase() === altTarget) return true
+                    return false
+                })
+                if (gFound) {
+                    userGroupId.value = gFound.id
+                }
             }
         } catch (err) {
-            console.error('Error resolving user publisher:', err)
+            console.error('Error resolving user publisher / group:', err)
         }
     }
 
@@ -136,6 +168,7 @@ export const useAuthStore = defineStore('auth', () => {
     })
 
     // Spiritual Role Getters
+    const isElder = computed(() => userSpiritualRole.value === 'Elder')
     const isMS = computed(() => userSpiritualRole.value === 'Ministerial Servant')
     const isPublisher = computed(() => userSpiritualRole.value === 'Publisher')
 
@@ -357,11 +390,11 @@ export const useAuthStore = defineStore('auth', () => {
 
                 userRole.value = userData.role
                 userSpiritualRole.value = userData.spiritualRole || 'Publisher' // Default to Publisher if not set
+                userGroupId.value = userData.groupId || null
                 if (userData.publisherId) {
                     userPublisherId.value = userData.publisherId === 'host_admin' ? null : userData.publisherId
-                } else {
-                    await resolveUserPublisher(userData.displayName || email)
                 }
+                await resolveUserPublisher(userData.displayName || email)
                 return { ...userData, docId }
             } else {
                 // User not in database - unauthorized
@@ -501,6 +534,7 @@ export const useAuthStore = defineStore('auth', () => {
         isServiceCommittee,
         canDelete,
         isEditor,
+        isElder,
         isMS,
         isPublisher,
         canManageTerritory,

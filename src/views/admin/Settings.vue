@@ -1628,6 +1628,13 @@ const handleUserRowClick = (e, { item }) => {
     }
   }
 
+  if (!userForm.value.groupId && userForm.value.publisherId && userForm.value.publisherId !== 'host_admin') {
+    const pub = publishers.value.find(p => p.id === userForm.value.publisherId)
+    if (pub?.groupId) {
+      userForm.value.groupId = pub.groupId
+    }
+  }
+
   showUserDialog.value = true
 }
 

@@ -63,7 +63,7 @@
                     bg-color="surface"
                     rounded="lg"
                     :rules="[v => !!v || 'Group is required']"
-                    :disabled="authStore.isEditor"
+                    :disabled="isGroupDisabled"
                     @update:model-value="onGroupChange"
                   />
                 </v-col>
@@ -419,6 +419,15 @@ const hoursRules = computed(() => {
   return []
 })
 
+const isGroupDisabled = computed(() => {
+  // If user is Admin or Elder, they can always pick any group
+  if (authStore.isAdmin || authStore.isElder || authStore.userSpiritualRole === 'Elder') {
+    return false
+  }
+  // For other editors, only disable if they have an assigned group and it is selected
+  return authStore.isEditor && !!authStore.userGroupId && report.value.groupId === authStore.userGroupId
+})
+
 const onGroupChange = () => {
   report.value.publisherId = ''
   currentPublisherRole.value = 'Publisher'
@@ -493,6 +502,61 @@ const updatePublisherRole = async (newRole) => {
   }
 }
 
+const resolveEditorGroup = () => {
+  if (report.value.groupId) return
+
+  // 1. Check authStore.userGroupId
+  if (authStore.userGroupId) {
+    const exists = groups.value.some(g => g.id === authStore.userGroupId)
+    if (exists || groups.value.length === 0) {
+      report.value.groupId = authStore.userGroupId
+      onGroupChange()
+      return
+    }
+  }
+
+  // 2. Check if logged-in user matches any publisher
+  const myName = (authStore.user?.displayName || '').trim().toLowerCase()
+  const myPubId = authStore.userPublisherId
+  const matchedPub = publishers.value.find(p => {
+    if (myPubId && p.id === myPubId) return true
+    if (myName && p.name && p.name.trim().toLowerCase() === myName) return true
+    return false
+  })
+
+  if (matchedPub?.groupId) {
+    const exists = groups.value.some(g => g.id === matchedPub.groupId)
+    if (exists || groups.value.length === 0) {
+      report.value.groupId = matchedPub.groupId
+      onGroupChange()
+      return
+    }
+  }
+
+  // 3. Check if user is overseer, assistant, or member in any group
+  if (groups.value.length > 0) {
+    const matchedGroup = groups.value.find(g => {
+      if (myPubId && Array.isArray(g.members) && g.members.includes(myPubId)) return true
+      if (myName && g.overseer && g.overseer.trim().toLowerCase() === myName) return true
+      if (myName && g.assistant && g.assistant.trim().toLowerCase() === myName) return true
+      return false
+    })
+
+    if (matchedGroup) {
+      report.value.groupId = matchedGroup.id
+      onGroupChange()
+      return
+    }
+
+    // 4. If only 1 group exists in the system
+    if (groups.value.length === 1) {
+      report.value.groupId = groups.value[0].id
+      onGroupChange()
+      return
+    }
+  }
+}
+
 const loadGroups = async () => {
   try {
     const snapshot = await getDocs(collection(db, 'groups'))
@@ -501,9 +565,8 @@ const loadGroups = async () => {
       ...doc.data()
     }))
 
-    if (authStore.isEditor && authStore.userGroupId) {
-      report.value.groupId = authStore.userGroupId
-      onGroupChange()
+    if (authStore.isEditor) {
+      resolveEditorGroup()
     }
   } catch (error) {
     console.error('Error loading groups:', error)
@@ -517,10 +580,21 @@ const loadPublishers = async () => {
       id: doc.id,
       ...doc.data()
     }))
+
+    if (authStore.isEditor) {
+      resolveEditorGroup()
+    }
   } catch (error) {
     console.error('Error loading publishers:', error)
   }
 }
+
+// Watch userGroupId in case auth finishes resolving asynchronously
+watch(() => authStore.userGroupId, (newGroupId) => {
+  if (newGroupId && !report.value.groupId) {
+    resolveEditorGroup()
+  }
+})
 
 // Load existing reports for current month/year
 const loadExistingReports = async () => {

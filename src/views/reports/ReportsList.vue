@@ -401,7 +401,7 @@ const loadData = async () => {
       const group = groups.value.find(g => g.id === publisher?.groupId)
       
       if (authStore.isEditor && authStore.userSpiritualRole !== 'Elder') {
-        if (!authStore.userGroupId || publisher?.groupId !== authStore.userGroupId) {
+        if (authStore.userGroupId && publisher?.groupId !== authStore.userGroupId) {
           return acc
         }
       }
