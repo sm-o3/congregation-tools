@@ -7,7 +7,7 @@
     </v-row>
 
     <!-- Navigation Tabs -->
-    <v-tabs v-model="activeTab" color="primary" class="mb-6" show-arrows>
+    <v-tabs v-model="activeTab" color="primary" class="mb-6 oclm-tabs" grow>
       <v-tab v-if="!isEditorPublisher" value="overview">Overview</v-tab>
       <v-tab value="schedule">Schedule</v-tab>
       <v-tab v-if="authStore.isAdmin" value="generator">Generator</v-tab>
@@ -15,53 +15,46 @@
     </v-tabs>
 
     <v-window v-model="activeTab">
-      <!-- Tab 1: Overview Placeholder -->
+      <!-- Tab 1: Overview Analytics -->
       <v-window-item v-if="!isEditorPublisher" value="overview">
-        <v-card variant="outlined" class="rounded-xl pa-8 text-center bg-surface">
-          <v-icon size="80" color="primary" class="mb-4">mdi-book-open-variant</v-icon>
-          <h2 class="text-h5 font-weight-bold mb-2">OCLM Overview</h2>
-          <p class="text-body-1 text-medium-emphasis max-width-600 mx-auto">
-            View monthly and annual summaries for Treasures From God's Word, Field Ministry parts, and Living as Christians.
-          </p>
-          <v-chip color="primary" variant="tonal" class="mt-4 font-weight-bold">
-            Overview Module Ready
-          </v-chip>
-        </v-card>
+        <OCLMOverview ref="overviewRef" />
       </v-window-item>
 
       <!-- Tab 2: Schedule (Single Week S-140 View) -->
       <v-window-item value="schedule">
         <v-card class="mb-4 rounded-xl border-thin" elevation="1">
-          <v-card-text class="pa-3 pa-sm-4 d-flex align-center justify-space-between flex-wrap ga-3">
-            <!-- Pill Navigation: Previous | Current Week | Next -->
-            <div class="week-nav-pill">
-              <button
-                type="button"
-                class="week-nav-btn week-nav-side"
-                title="Previous Week"
-                @click="shiftScheduleWeek(-7)"
-              >
-                <v-icon size="20">mdi-chevron-double-left</v-icon>
-              </button>
-              <button
-                type="button"
-                class="week-nav-btn week-nav-center"
-                :class="{ 'is-current': isScheduleCurrentWeek }"
-                @click="goToCurrentScheduleWeek"
-              >
-                இந்த வாரம்
-              </button>
-              <button
-                type="button"
-                class="week-nav-btn week-nav-side"
-                title="Next Week"
-                @click="shiftScheduleWeek(7)"
-              >
-                <v-icon size="20">mdi-chevron-double-right</v-icon>
-              </button>
+          <v-card-text class="pa-3 pa-sm-4">
+            <!-- Centered Pill Navigation: Previous | Current Week | Next -->
+            <div class="d-flex justify-center mb-3">
+              <div class="week-nav-pill">
+                <button
+                  type="button"
+                  class="week-nav-btn week-nav-side"
+                  title="Previous Week"
+                  @click="shiftScheduleWeek(-7)"
+                >
+                  <v-icon size="20">mdi-chevron-double-left</v-icon>
+                </button>
+                <button
+                  type="button"
+                  class="week-nav-btn week-nav-center"
+                  :class="{ 'is-current': isScheduleCurrentWeek }"
+                  @click="goToCurrentScheduleWeek"
+                >
+                  இந்த வாரம்
+                </button>
+                <button
+                  type="button"
+                  class="week-nav-btn week-nav-side"
+                  title="Next Week"
+                  @click="shiftScheduleWeek(7)"
+                >
+                  <v-icon size="20">mdi-chevron-double-right</v-icon>
+                </button>
+              </div>
             </div>
 
-            <div class="d-flex align-center ga-2 flex-wrap">
+            <div class="d-flex align-center justify-center ga-2 flex-wrap">
               <v-chip color="primary" variant="tonal" size="small" class="font-weight-bold">
                 {{ scheduleWeekInfo.label }} ({{ scheduleWeekInfo.year }})
               </v-chip>
@@ -82,7 +75,7 @@
               >
                 Not Scheduled Yet
               </v-chip>
-              <v-btn icon variant="text" @click="printSchedule" title="Print">
+              <v-btn icon variant="text" size="small" @click="printSchedule" title="Print">
                 <v-icon>mdi-printer</v-icon>
               </v-btn>
             </div>
@@ -291,6 +284,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getMwbIndex, getMwbSchedule, getBimonthlyIssueMonth } from '@/utils/mwb'
 import S140WeekCard from '@/components/schedule/S140WeekCard.vue'
 import OCLMGenerator from '@/components/schedule/OCLMGenerator.vue'
+import OCLMOverview from '@/components/schedule/OCLMOverview.vue'
 
 const authStore = useAuthStore()
 const isEditorPublisher = computed(() => authStore.isEditor && authStore.isPublisher)
@@ -324,6 +318,7 @@ const workbookWeeksMap = ref({})
 const savedSchedulesMap = ref({})
 const loadingSchedule = ref(false)
 const auxClassroomFallback = ref(false)
+const overviewRef = ref(null)
 let cachedIndex = null
 
 const useAuxiliaryClassroom = computed(() => {
@@ -768,6 +763,7 @@ const loadAuxSettingFallback = async () => {
 
 const handleScheduleGenerated = async (firstWeekId) => {
   await loadSavedOclmSchedules()
+  overviewRef.value?.loadAnalytics?.()
   if (firstWeekId && /^\d{4}-\d{2}-\d{2}$/.test(firstWeekId)) {
     const [y, m, d] = firstWeekId.split('-').map(Number)
     scheduleMonday.value = new Date(y, m - 1, d)
@@ -846,6 +842,20 @@ onMounted(async () => {
 
 .week-nav-btn:hover {
   background-color: rgba(255, 255, 255, 0.95);
+}
+
+@media (max-width: 600px) {
+  .oclm-tabs :deep(.v-slide-group__content) {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .oclm-tabs :deep(.v-tab) {
+    min-width: auto;
+    padding: 0 10px;
+    font-size: 0.78rem;
+    flex: 1 1 auto;
+  }
 }
 
 @media print {

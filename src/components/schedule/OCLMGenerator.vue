@@ -1,13 +1,24 @@
 <template>
   <div>
-    <!-- Issue Selection & Auto Assign Controls -->
+    <!-- Service Year, Issue Selection & Auto Assign Controls -->
     <v-card class="mb-4 rounded-xl border-thin" elevation="1">
       <v-card-text class="pa-4">
         <v-row align="center">
-          <v-col cols="12" sm="7" md="6">
+          <v-col cols="12" sm="4" md="3">
+            <v-select
+              v-model="selectedServiceYear"
+              :items="serviceYears"
+              label="Service Year"
+              variant="outlined"
+              density="comfortable"
+              hide-details
+              prepend-inner-icon="mdi-calendar-range"
+            />
+          </v-col>
+          <v-col cols="12" sm="5" md="5">
             <v-select
               v-model="selectedIssueKey"
-              :items="issueOptions"
+              :items="filteredIssueOptions"
               item-title="label"
               item-value="key"
               label="Select Workbook Issue (Month)"
@@ -16,9 +27,10 @@
               hide-details
               prepend-inner-icon="mdi-book-open-variant"
               :loading="loadingIssues"
+              no-data-text="No Tamil workbook issues synced for this service year"
             />
           </v-col>
-          <v-col cols="12" sm="5" md="6" class="d-flex ga-2 justify-end flex-wrap">
+          <v-col cols="12" sm="3" md="4" class="d-flex ga-2 justify-end flex-wrap">
             <v-btn
               color="primary"
               variant="flat"
@@ -109,7 +121,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { collection, getDocs, doc, setDoc, serverTimestamp } from 'firebase/firestore'
+import { collection, query, where, getDocs, doc, setDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/config/firebase'
 import { useAuthStore } from '@/stores/auth'
 import { getMwbIndex, getMwbSchedule } from '@/utils/mwb'
@@ -129,12 +141,20 @@ const authStore = useAuthStore()
 
 const DRAFT_STORAGE_KEY = 'oclm_draft_schedule_v1'
 
+const currentYear = new Date().getFullYear()
+const currentMonth = new Date().getMonth()
+const defaultSY = currentMonth >= 8 ? currentYear + 1 : currentYear
+
+const selectedServiceYear = ref(defaultSY)
+const serviceYears = Array.from({ length: 12 }, (_, i) => 2024 + i)
+
 const loadingIssues = ref(false)
 const generating = ref(false)
 const saving = ref(false)
-const issueOptions = ref([])
+const allIssues = ref([])
 const selectedIssueKey = ref(null)
 const activePublishers = ref([])
+const savedWeeksHistory = ref([])
 const draftWeeks = ref([])
 const draftIssueMeta = ref(null)
 const expandedPanels = ref([0])
@@ -149,6 +169,31 @@ const tamilIssueMonthNames = {
   11: 'நவம்பர்–டிசம்பர்'
 }
 
+const filteredIssueOptions = computed(() => {
+  const sy = Number(selectedServiceYear.value)
+  return allIssues.value
+    .filter(i => (i.year === sy - 1 && i.issueMonth >= 9) || (i.year === sy && i.issueMonth <= 7))
+    .map(i => ({
+      ...i,
+      label: tamilIssueMonthNames[i.issueMonth] || `Month ${i.issueMonth}`
+    }))
+})
+
+watch(filteredIssueOptions, (opts) => {
+  if (opts.length === 0) {
+    selectedIssueKey.value = null
+    return
+  }
+  if (!opts.some(o => o.key === selectedIssueKey.value)) {
+    const now = new Date()
+    const curY = now.getFullYear()
+    const curIssueM = Math.floor(now.getMonth() / 2) * 2 + 1
+    const currentKey = `${curY}-${String(curIssueM).padStart(2, '0')}`
+    const found = opts.find(i => i.key === currentKey)
+    selectedIssueKey.value = found ? found.key : opts[opts.length - 1].key
+  }
+}, { immediate: true })
+
 const draftIssueTitle = computed(() => {
   if (!draftIssueMeta.value) return ''
   const mLabel = tamilIssueMonthNames[draftIssueMeta.value.issueMonth] || ''
@@ -158,34 +203,26 @@ const draftIssueTitle = computed(() => {
 const loadIssuesAndPublishers = async () => {
   loadingIssues.value = true
   try {
-    const [indexData, pubSnap] = await Promise.all([
+    const [indexData, pubSnap, schedSnap] = await Promise.all([
       getMwbIndex(),
-      getDocs(collection(db, 'publishers'))
+      getDocs(collection(db, 'publishers')),
+      getDocs(query(collection(db, 'schedules'), where('type', '==', 'oclm')))
     ])
 
-    const tlIssues = (indexData.issues || [])
+    allIssues.value = (indexData.issues || [])
       .filter(i => Array.isArray(i.languages) && i.languages.includes('TL'))
       .sort((a, b) => (a.year - b.year) || (a.issue_month - b.issue_month))
       .map(i => ({
         key: `${i.year}-${String(i.issue_month).padStart(2, '0')}`,
         year: i.year,
-        issueMonth: i.issue_month,
-        label: `${tamilIssueMonthNames[i.issue_month] || i.issue_month} ${i.year}`
+        issueMonth: i.issue_month
       }))
-
-    issueOptions.value = tlIssues
-    if (!selectedIssueKey.value && tlIssues.length > 0) {
-      const now = new Date()
-      const curY = now.getFullYear()
-      const curIssueM = Math.floor(now.getMonth() / 2) * 2 + 1
-      const currentKey = `${curY}-${String(curIssueM).padStart(2, '0')}`
-      const found = tlIssues.find(i => i.key === currentKey)
-      selectedIssueKey.value = found ? found.key : tlIssues[tlIssues.length - 1].key
-    }
 
     activePublishers.value = pubSnap.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .filter(p => p.role !== 'Inactive Publisher' && p.role !== 'Removed' && p.role !== 'Children')
+
+    savedWeeksHistory.value = schedSnap.docs.map(d => ({ id: d.id, ...d.data() }))
   } catch (err) {
     console.error('Error loading OCLM generator data:', err)
   } finally {
@@ -270,7 +307,7 @@ const isBibleStudyPart = (part, idx, totalParts) => {
 }
 
 const autoAssignIssue = async () => {
-  const selectedOpt = issueOptions.value.find(i => i.key === selectedIssueKey.value)
+  const selectedOpt = filteredIssueOptions.value.find(i => i.key === selectedIssueKey.value)
   if (!selectedOpt) return
 
   generating.value = true
@@ -285,74 +322,160 @@ const autoAssignIssue = async () => {
     const allSisters = pubs.filter(p => p.gender === 'Female')
     const serviceOverseerName = getServiceOverseerName()
 
-    const cursors = {
-      elder: 0,
-      elderMs: 0,
-      baptizedBro: 0,
-      brother: 0,
-      sister: 0
+    // Build historical assignment tracker across all saved weeks (excluding the weeks being regenerated)
+    const regeneratingWeekIds = new Set(
+      issue.weeks.map((wb, wIdx) =>
+        props.parseWeekStartKey(wb.week_title, issue.year, issue.issue_month) || `${issue.year}-${String(issue.issue_month).padStart(2, '0')}-w${wIdx + 1}`
+      )
+    )
+
+    const statsMap = new Map()
+    const getPubStat = (name) => {
+      const key = (name || '').trim().toLowerCase()
+      if (!key) return null
+      if (!statsMap.has(key)) {
+        statsMap.set(key, {
+          total: 0,
+          lastOrder: -1,
+          roles: {}
+        })
+      }
+      return statsMap.get(key)
     }
 
-    const pickFrom = (pool, cursorKey, usedSet) => {
-      if (!pool || pool.length === 0) return ''
-      for (let attempt = 0; attempt < pool.length; attempt++) {
-        const idx = (cursors[cursorKey] + attempt) % pool.length
-        const candidate = pool[idx].name
-        if (!usedSet.has(candidate)) {
-          cursors[cursorKey] = (idx + 1) % pool.length
-          usedSet.add(candidate)
-          return candidate
+    pubs.forEach(p => getPubStat(p.name))
+
+    let orderSeq = 0
+    const recordAssignment = (name, roleKey, seq) => {
+      const st = getPubStat(name)
+      if (!st) return
+      st.total += 1
+      st.lastOrder = seq
+      st.roles[roleKey] = (st.roles[roleKey] || 0) + 1
+    }
+
+    const sortedHistory = [...savedWeeksHistory.value]
+      .filter(w => !regeneratingWeekIds.has(w.weekId))
+      .sort((a, b) => (a.weekId || '').localeCompare(b.weekId || ''))
+
+    sortedHistory.forEach(w => {
+      const seq = orderSeq++
+      const a = w.assignments || {}
+      recordAssignment(a.chairman, 'chairman', seq)
+      recordAssignment(a.auxCounselor, 'auxCounselor', seq)
+      recordAssignment(a.openingPrayer, 'prayer', seq)
+      recordAssignment(a.closingPrayer, 'prayer', seq)
+      recordAssignment(a.treasuresTalk, 'treasures1', seq)
+      recordAssignment(a.treasuresGems, 'treasures2', seq)
+      recordAssignment(a.bibleReadingMain, 'bibleReading', seq)
+      recordAssignment(a.bibleReadingAux, 'bibleReading', seq)
+      ;(a.ministry || []).forEach(m => {
+        recordAssignment(m.mainStudent, 'ministryStudent', seq)
+        recordAssignment(m.auxStudent, 'ministryStudent', seq)
+        recordAssignment(m.mainAssistant, 'ministryAssistant', seq)
+        recordAssignment(m.auxAssistant, 'ministryAssistant', seq)
+      })
+      ;(a.living || []).forEach((l, idx, arr) => {
+        if (l.conductor || l.reader) {
+          recordAssignment(l.conductor, 'cbsConductor', seq)
+          recordAssignment(l.reader, 'cbsReader', seq)
+        } else if (l.assignee) {
+          recordAssignment(l.assignee, idx === arr.length - 1 ? 'cbsConductor' : 'living', seq)
         }
-      }
-      const fallback = pool[cursors[cursorKey] % pool.length].name
-      cursors[cursorKey] = (cursors[cursorKey] + 1) % pool.length
-      return fallback
+      })
+    })
+
+    // Fair selector: prioritizes (1) not used this week, (2) lowest count in this specific role,
+    // (3) lowest total assignments overall, (4) longest time since last assignment
+    const pickFairly = (pool, roleKey, usedThisWeek, seq) => {
+      if (!pool || pool.length === 0) return ''
+      const sorted = [...pool].sort((a, b) => {
+        const usedA = usedThisWeek.has(a.name) ? 1 : 0
+        const usedB = usedThisWeek.has(b.name) ? 1 : 0
+        if (usedA !== usedB) return usedA - usedB
+
+        const stA = getPubStat(a.name)
+        const stB = getPubStat(b.name)
+
+        const roleA = stA.roles[roleKey] || 0
+        const roleB = stB.roles[roleKey] || 0
+        if (roleA !== roleB) return roleA - roleB
+
+        if (stA.total !== stB.total) return stA.total - stB.total
+
+        if (stA.lastOrder !== stB.lastOrder) return stA.lastOrder - stB.lastOrder
+
+        return a.name.localeCompare(b.name)
+      })
+
+      const chosen = sorted[0].name
+      usedThisWeek.add(chosen)
+      recordAssignment(chosen, roleKey, seq)
+      return chosen
+    }
+
+    const avgRoleLoad = (pool, roleKey) => {
+      if (!pool || pool.length === 0) return Infinity
+      const sum = pool.reduce((acc, p) => {
+        const st = getPubStat(p.name)
+        return acc + (st.roles[roleKey] || 0) + st.total * 0.25
+      }, 0)
+      return sum / pool.length
     }
 
     const generated = issue.weeks.map((wb, wIdx) => {
+      const seq = orderSeq++
       const used = new Set()
 
-      const chairman = pickFrom(elders, 'elder', used)
-      const auxCounselor = props.useAuxiliaryClassroom ? pickFrom(elders, 'elder', used) : ''
-      const openingPrayer = pickFrom(baptizedBrothers, 'baptizedBro', used)
+      const chairman = pickFairly(elders, 'chairman', used, seq)
+      const auxCounselor = props.useAuxiliaryClassroom ? pickFairly(elders, 'auxCounselor', used, seq) : ''
+      const openingPrayer = pickFairly(baptizedBrothers, 'prayer', used, seq)
 
       const tParts = wb.sections?.treasures?.parts || []
-      const pickTreasuresMain = (part) => {
+      const pickTreasuresMain = (part, roleKey) => {
         if (!part) return ''
         if (isServiceOverseerPart(part) && serviceOverseerName) {
           used.add(serviceOverseerName)
+          recordAssignment(serviceOverseerName, roleKey, seq)
           return serviceOverseerName
         }
         if (isElderOnlyPart(part)) {
-          return pickFrom(elders, 'elder', used)
+          return pickFairly(elders, roleKey, used, seq)
         }
-        return pickFrom(eldersAndMs, 'elderMs', used)
+        return pickFairly(eldersAndMs, roleKey, used, seq)
       }
 
-      const treasuresTalk = pickTreasuresMain(tParts[0])
-      const treasuresGems = pickTreasuresMain(tParts[1])
-      const bibleReadingMain = pickFrom(allBrothers, 'brother', used)
-      const bibleReadingAux = props.useAuxiliaryClassroom ? pickFrom(allBrothers, 'brother', used) : ''
+      const treasuresTalk = pickTreasuresMain(tParts[0], 'treasures1')
+      const treasuresGems = pickTreasuresMain(tParts[1], 'treasures2')
+      const bibleReadingMain = pickFairly(allBrothers, 'bibleReading', used, seq)
+      const bibleReadingAux = props.useAuxiliaryClassroom ? pickFairly(allBrothers, 'bibleReading', used, seq) : ''
 
       const mParts = wb.sections?.ministry?.parts || []
-      const ministry = mParts.map((part, pIdx) => {
+      const ministry = mParts.map((part) => {
         if (isTalkPart(part)) {
           return {
-            mainStudent: pickFrom(allBrothers, 'brother', used),
+            mainStudent: pickFairly(allBrothers, 'ministryStudent', used, seq),
             mainAssistant: '',
-            auxStudent: props.useAuxiliaryClassroom ? pickFrom(allBrothers, 'brother', used) : '',
+            auxStudent: props.useAuxiliaryClassroom ? pickFairly(allBrothers, 'ministryStudent', used, seq) : '',
             auxAssistant: ''
           }
         }
-        // Alternate gender across student ministry parts; pair student & assistant with same gender
-        const useFemale = (wIdx + pIdx) % 2 === 0 && allSisters.length >= 2
+        // Choose Sisters or Brothers pool based on lower average load so both rotate fairly
+        const sisLoad = allSisters.length >= 2 ? avgRoleLoad(allSisters, 'ministryStudent') : Infinity
+        const broLoad = allBrothers.length >= 2 ? avgRoleLoad(allBrothers, 'ministryStudent') : Infinity
+        const useFemale = sisLoad <= broLoad
         const pool = useFemale ? allSisters : allBrothers
-        const cKey = useFemale ? 'sister' : 'brother'
+
+        const mainStudent = pickFairly(pool, 'ministryStudent', used, seq)
+        const mainAssistant = pickFairly(pool, 'ministryAssistant', used, seq)
+        const auxStudent = props.useAuxiliaryClassroom ? pickFairly(pool, 'ministryStudent', used, seq) : ''
+        const auxAssistant = props.useAuxiliaryClassroom ? pickFairly(pool, 'ministryAssistant', used, seq) : ''
+
         return {
-          mainStudent: pickFrom(pool, cKey, used),
-          mainAssistant: pickFrom(pool, cKey, used),
-          auxStudent: props.useAuxiliaryClassroom ? pickFrom(pool, cKey, used) : '',
-          auxAssistant: props.useAuxiliaryClassroom ? pickFrom(pool, cKey, used) : ''
+          mainStudent,
+          mainAssistant,
+          auxStudent,
+          auxAssistant
         }
       })
 
@@ -361,18 +484,19 @@ const autoAssignIssue = async () => {
         if (isBibleStudyPart(part, idx, lParts.length)) {
           return {
             assignee: '',
-            conductor: pickFrom(elders, 'elder', used),
-            reader: pickFrom(baptizedBrothers, 'baptizedBro', used)
+            conductor: pickFairly(elders, 'cbsConductor', used, seq),
+            reader: pickFairly(baptizedBrothers, 'cbsReader', used, seq)
           }
         }
         let assignee = ''
         if (isServiceOverseerPart(part) && serviceOverseerName) {
           used.add(serviceOverseerName)
+          recordAssignment(serviceOverseerName, 'living', seq)
           assignee = serviceOverseerName
         } else if (isElderOnlyPart(part)) {
-          assignee = pickFrom(elders, 'elder', used)
+          assignee = pickFairly(elders, 'living', used, seq)
         } else {
-          assignee = pickFrom(eldersAndMs, 'elderMs', used)
+          assignee = pickFairly(eldersAndMs, 'living', used, seq)
         }
         return {
           assignee,
@@ -381,7 +505,7 @@ const autoAssignIssue = async () => {
         }
       })
 
-      const closingPrayer = pickFrom(baptizedBrothers, 'baptizedBro', used)
+      const closingPrayer = pickFairly(baptizedBrothers, 'prayer', used, seq)
       const weekId = props.parseWeekStartKey(wb.week_title, issue.year, issue.issue_month) || `${issue.year}-${String(issue.issue_month).padStart(2, '0')}-w${wIdx + 1}`
 
       return {
@@ -406,7 +530,7 @@ const autoAssignIssue = async () => {
     draftIssueMeta.value = { year: issue.year, issueMonth: issue.issue_month }
     draftWeeks.value = generated
     expandedPanels.value = [0]
-    snackbar.value = { show: true, text: `Generated draft schedule for ${generated.length} weeks.`, color: 'success' }
+    snackbar.value = { show: true, text: `Generated fair-rotation draft for ${generated.length} weeks.`, color: 'success' }
   } catch (err) {
     console.error('Error generating OCLM schedule:', err)
     snackbar.value = { show: true, text: 'Failed to load workbook issue for generation.', color: 'error' }
@@ -448,6 +572,7 @@ const saveSchedule = async () => {
 
     const firstWeekId = draftWeeks.value[0]?.weekId
     clearDraft()
+    await loadIssuesAndPublishers()
     snackbar.value = { show: true, text: 'OCLM schedule saved to Firestore!', color: 'success' }
     emit('schedule-generated', firstWeekId)
   } catch (err) {
