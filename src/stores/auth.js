@@ -72,13 +72,13 @@ export const useAuthStore = defineStore('auth', () => {
 
     const resolveUserPublisher = async (name) => {
         try {
-            if (!userGroupId.value && userPublisherId.value && userPublisherId.value !== 'host_admin') {
+            if (userPublisherId.value && userPublisherId.value !== 'host_admin') {
                 const pubDoc = await getDoc(doc(db, 'publishers', userPublisherId.value))
                 if (pubDoc.exists()) {
                     const pData = pubDoc.data()
                     userPublisherName.value = pData.name || null
                     userPioneerType.value = pData.pioneerType || null
-                    if (pData.groupId) {
+                    if (!userGroupId.value && pData.groupId) {
                         userGroupId.value = pData.groupId
                     }
                 }
@@ -424,6 +424,9 @@ export const useAuthStore = defineStore('auth', () => {
                 userGroupId.value = userData.groupId || null
                 if (userData.publisherId) {
                     userPublisherId.value = userData.publisherId === 'host_admin' ? null : userData.publisherId
+                }
+                if (userData.publisherName) {
+                    userPublisherName.value = userData.publisherName
                 }
                 await resolveUserPublisher(userData.displayName || email)
                 return { ...userData, docId }

@@ -604,7 +604,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { collection, getDocs, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/config/firebase'
 import { useAuthStore } from '@/stores/auth'
@@ -672,9 +672,14 @@ const filteredTerritories = computed(() => {
     const myNames = [authStore.userPublisherName, authStore.user?.displayName]
       .filter(Boolean)
       .map(n => n.trim().toLowerCase())
+    const myPubId = authStore.userPublisherId
     const myAssignedTerrNos = new Set(
       territoryAssignments.value
-        .filter(a => !a.dateCompleted && a.assignedTo && myNames.includes(a.assignedTo.trim().toLowerCase()))
+        .filter(a => {
+          if (a.dateCompleted) return false
+          if (myPubId && a.assignedToId && a.assignedToId === myPubId) return true
+          return Boolean(a.assignedTo && myNames.includes(a.assignedTo.trim().toLowerCase()))
+        })
         .map(a => String(a.terrNo).trim())
     )
     list = list.filter(t => myAssignedTerrNos.has(String(t.number).trim()))
@@ -707,6 +712,12 @@ onMounted(async () => {
     tasks.push(loadTerritoryAssignments())
   }
   await Promise.all(tasks)
+})
+
+watch(() => authStore.isViewer, (isViewer) => {
+  if (isViewer && territoryAssignments.value.length === 0) {
+    loadTerritoryAssignments()
+  }
 })
 
 async function loadTerritoryAssignments() {
