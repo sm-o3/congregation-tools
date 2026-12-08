@@ -487,7 +487,7 @@ const loadServiceYearWorkbooks = async ({ forceRefresh = false } = {}) => {
   loadingWorkbooks.value = true
   try {
     const pairs = getServiceYearIssues(selectedServiceYear.value)
-    const CACHE_PREFIX = 'mwb_schedule_v2'
+    const CACHE_PREFIX = 'mwb_schedule_v3'
 
     // Check which issues are missing from localStorage (unless forceRefresh)
     const missingOrForced = pairs.filter(({ year, issueMonth }) => {
@@ -660,7 +660,7 @@ const handleFileUpload = async (event) => {
     const parsed = JSON.parse(text)
     if (parsed && Array.isArray(parsed.weeks) && parsed.year && parsed.issue_month) {
       const mm = String(getBimonthlyIssueMonth(Number(parsed.issue_month))).padStart(2, '0')
-      const cacheKey = `mwb_schedule_v2:${parsed.year}:${mm}:TL`
+      const cacheKey = `mwb_schedule_v3:${parsed.year}:${mm}:TL`
       localStorage.setItem(cacheKey, JSON.stringify(parsed))
       ingestIssueIntoMap(parsed)
       syncMessageType.value = 'success'
@@ -718,7 +718,12 @@ const currentScheduleRecord = computed(() => {
 })
 
 const currentScheduleWorkbook = computed(() => {
-  return currentScheduleRecord.value?.workbook || workbookWeeksMap.value[scheduleWeekInfo.value.weekId] || null
+  const savedWb = currentScheduleRecord.value?.workbook || null
+  const freshWb = workbookWeeksMap.value[scheduleWeekInfo.value.weekId] || null
+  if (freshWb && savedWb && (savedWb.songs?.opening === null || savedWb.songs?.opening === undefined)) {
+    return freshWb
+  }
+  return savedWb || freshWb
 })
 
 const currentScheduleAssignments = computed(() => {

@@ -49,7 +49,19 @@ export interface MwbIndex {
   }>;
 }
 
-const CACHE_PREFIX = "mwb_schedule_v2";
+const CACHE_PREFIX = "mwb_schedule_v3";
+
+// Clear stale v1/v2 cache keys if present
+try {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k && (k.startsWith("mwb_schedule_v1:") || k.startsWith("mwb_schedule_v2:"))) {
+      localStorage.removeItem(k);
+    }
+  }
+} catch {
+  // Ignore storage access errors
+}
 
 /** Map any calendar month (1-12) to its bimonthly MWB start month (1, 3, 5, 7, 9, 11). */
 export function getBimonthlyIssueMonth(month: number): number {
@@ -82,7 +94,7 @@ function writeLocalCache(key: string, issue: MwbIssue): void {
 
 /** Fetch the list of available MWB issues hosted on Firebase Hosting. */
 export async function getMwbIndex(basePath = "/api/mwb"): Promise<MwbIndex> {
-  const res = await fetch(`${basePath}/index.json`);
+  const res = await fetch(`${basePath}/index.json`, { cache: "no-store" });
   if (!res.ok) {
     throw new Error(`Failed to load MWB index (${res.status})`);
   }
@@ -112,8 +124,10 @@ export async function getMwbSchedule(
     }
   }
 
-  const url = `${basePath}/${year}/${mm}/${lang}.json`;
-  const res = await fetch(url);
+  const url = options.forceRefresh
+    ? `${basePath}/${year}/${mm}/${lang}.json?t=${Date.now()}`
+    : `${basePath}/${year}/${mm}/${lang}.json`;
+  const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) {
     const fallback = readLocalCache(cacheKey);
     if (fallback) {
