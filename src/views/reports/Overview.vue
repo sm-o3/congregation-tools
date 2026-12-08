@@ -72,7 +72,7 @@
       </v-col>
     </v-row>
     
-    <!-- Congregation Stats (All Active Publishers & Not Yet Reported in same row) -->
+    <!-- Congregation Stats (Total, Active, Inactive & Not Yet Reported in same row) -->
     <v-row class="mt-4">
       <v-col cols="12">
         <h2 class="text-h5 mb-2">
@@ -81,8 +81,28 @@
       </v-col>
     </v-row>
     <v-row>
+      <!-- Total Publishers -->
+      <v-col cols="6" sm="6" md="3">
+        <v-card hover class="clickable-card stat-card" color="primary" variant="tonal">
+          <v-card-text class="pa-2 pa-sm-4">
+            <div class="d-flex align-center justify-space-between flex-wrap ga-1">
+              <div class="d-flex align-center">
+                <v-icon size="28" class="mr-2" color="primary">mdi-account-group</v-icon>
+                <div>
+                  <div class="text-caption text-primary font-weight-medium text-truncate">Total Publishers</div>
+                  <div class="text-h5 text-sm-h4 font-weight-bold text-primary">{{ totalUniquePublishersCount }}</div>
+                </div>
+              </div>
+              <v-chip color="primary" variant="flat" size="x-small" class="mt-1 mt-sm-0">
+                All Records
+              </v-chip>
+            </div>
+          </v-card-text>
+        </v-card>
+      </v-col>
+
       <!-- All Active Publishers -->
-      <v-col cols="6" sm="6">
+      <v-col cols="6" sm="6" md="3">
         <v-card hover class="clickable-card stat-card" color="indigo" variant="tonal">
           <v-card-text class="pa-2 pa-sm-4">
             <div class="d-flex align-center justify-space-between flex-wrap ga-1">
@@ -94,7 +114,27 @@
                 </div>
               </div>
               <v-chip color="indigo" variant="flat" size="x-small" class="mt-1 mt-sm-0">
-                Last 6 months
+                Eligible
+              </v-chip>
+            </div>
+          </v-card-text>
+        </v-card>
+      </v-col>
+
+      <!-- All Inactive Publishers -->
+      <v-col cols="6" sm="6" md="3">
+        <v-card hover class="clickable-card stat-card" color="warning" variant="tonal">
+          <v-card-text class="pa-2 pa-sm-4">
+            <div class="d-flex align-center justify-space-between flex-wrap ga-1">
+              <div class="d-flex align-center">
+                <v-icon size="28" class="mr-2" color="warning">mdi-account-off</v-icon>
+                <div>
+                  <div class="text-caption text-warning font-weight-medium text-truncate">All Inactive Publishers</div>
+                  <div class="text-h5 text-sm-h4 font-weight-bold text-warning">{{ inactivePublishersCount }}</div>
+                </div>
+              </div>
+              <v-chip color="warning" variant="flat" size="x-small" class="mt-1 mt-sm-0">
+                Inactive
               </v-chip>
             </div>
           </v-card-text>
@@ -102,7 +142,7 @@
       </v-col>
 
       <!-- Not Yet Reported -->
-      <v-col cols="6" sm="6">
+      <v-col cols="6" sm="6" md="3">
         <v-card hover class="clickable-card stat-card" color="error" variant="tonal" @click="notReportedDialog = true">
           <v-card-text class="pa-2 pa-sm-4">
             <div class="d-flex align-center justify-space-between flex-wrap ga-1">
@@ -114,7 +154,7 @@
                 </div>
               </div>
               <v-chip color="error" variant="flat" size="x-small" class="mt-1 mt-sm-0">
-                of {{ stats.totalPublishers }} total
+                of {{ stats.totalPublishers }} active
               </v-chip>
             </div>
           </v-card-text>
@@ -460,15 +500,16 @@ const meetingAttendanceData = ref([])
 const loading = ref(false)
 const notReportedDialog = ref(false)
 
+const totalUniquePublishersCount = computed(() => {
+  return new Set(publishers.value.map(p => p.id)).size
+})
+
 const activePublishersCount = computed(() => {
-  if (allRecentReports.value.length === 0) return 0
-  const uniquePublisherIds = new Set(allRecentReports.value.map(r => r.publisherId))
-  const existingPublisherIds = new Set(publishers.value.map(p => p.id))
-  let count = 0
-  uniquePublisherIds.forEach(id => {
-    if (existingPublisherIds.has(id)) count++
-  })
-  return count
+  return new Set(publishers.value.filter(isEligiblePublisher).map(p => p.id)).size
+})
+
+const inactivePublishersCount = computed(() => {
+  return new Set(publishers.value.filter(p => !isEligiblePublisher(p)).map(p => p.id)).size
 })
 
 const months = [
