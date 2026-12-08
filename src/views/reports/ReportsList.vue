@@ -299,6 +299,8 @@ const showColumnSelector = ref(false)
 const selected = ref([])
 const dialog = ref(false)
 const editedItem = ref({})
+const originalReportItem = ref(null)
+const form = ref(null)
 const fileInput = ref(null)
 
 // Default to previous month
@@ -508,11 +510,15 @@ const filteredReports = computed(() => {
   return filtered
 })
 
+const openEditDialog = (item) => {
+  originalReportItem.value = { ...item }
+}
+
 const handleRowClick = (event, { item }) => {
   if (authStore.isAdmin) {
     editedItem.value = { ...item }
-    dialog.value = true
     openEditDialog(item)
+    dialog.value = true
   }
 }
 
@@ -529,12 +535,24 @@ const saveReport = async () => {
   }
   try {
     loading.value = true
-    const { id, publisher, group, pioneer, no, ...data } = editedItem.value
+    const { id, publisher, group, pioneer, no, ...rawData } = editedItem.value
+    const data = Object.fromEntries(
+      Object.entries({
+        ...rawData,
+        sharedInMinistry: !!rawData.sharedInMinistry,
+        auxiliaryPioneer: !!rawData.auxiliaryPioneer,
+        hours: Number(rawData.hours) || 0,
+        studies: Number(rawData.studies) || 0,
+        comments: rawData.comments || '',
+        updatedAt: serverTimestamp(),
+        updatedBy: authStore.user?.uid || null
+      }).filter(([, v]) => v !== undefined)
+    )
     await updateDoc(doc(db, 'reports', id), data)
     await logActivity(
       authStore,
       'Report Updated',
-      `Updated report for ${publisher} (${months[editedItem.value.month]} ${editedItem.value.year}) via List`,
+      `Updated report for ${publisher} (${months[editedItem.value.month] || editedItem.value.month} ${editedItem.value.year}) via List`,
       editedItem.value.month,
       editedItem.value.year,
       originalReportItem.value,
