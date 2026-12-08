@@ -11,7 +11,8 @@
     "setup:congregation": "node scripts/setup-congregation.mjs",
     "update": "node scripts/update.mjs",
     "deploy": "vite build && firebase deploy --only hosting",
-    "add-admin": "node scripts/add-admin-user.js"
+    "add-admin": "node scripts/add-admin-user.js",
+    "sync:mwb": "node --experimental-strip-types scripts/sync-mwb.ts"
   },
   "dependencies": {
     "@mdi/font": "^7.4.47",
@@ -27,6 +28,8 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
+    "cheerio": "^1.2.0",
+    "sql.js": "^1.17.0",
     "vite": "^6.0.5",
     "vite-plugin-vuetify": "^2.0.4"
   }
