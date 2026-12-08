@@ -71,6 +71,16 @@
                     :disabled="savingSettings"
                     class="mb-4"
                   />
+
+                  <v-checkbox
+                    v-model="settings.useAuxiliaryClassroom"
+                    label="Are you using Auxiliary Classroom?"
+                    color="primary"
+                    hint="Used for S-140 OCLM schedule (துணை வகுப்பு / மெயின் ஹால்)"
+                    persistent-hint
+                    :disabled="savingSettings"
+                    class="mb-4"
+                  />
                   
                   <v-text-field
                     v-model="settings.midweekMeetingTime"
@@ -1342,7 +1352,7 @@ const activeTab = ref('congregation')
 
 // --- CONGREGATION SETTINGS LOGIC ---
 const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const settings = ref({ congregationName: '', midweekMeetingDay: 'Thursday', midweekMeetingTime: '18:30', weekendMeetingTime: '10:30' })
+const settings = ref({ congregationName: '', midweekMeetingDay: 'Thursday', midweekMeetingTime: '18:30', weekendMeetingTime: '10:30', useAuxiliaryClassroom: false })
 const loadingSettings = ref(true)
 const savingSettings = ref(false)
 const settingsError = ref(null)
@@ -1376,10 +1386,14 @@ const saveSettings = async () => {
       congregationName: settings.value.congregationName || '',
       midweekMeetingDay: settings.value.midweekMeetingDay || 'Thursday',
       midweekMeetingTime: settings.value.midweekMeetingTime || '18:30',
-      weekendMeetingTime: settings.value.weekendMeetingTime || '10:30'
+      weekendMeetingTime: settings.value.weekendMeetingTime || '10:30',
+      useAuxiliaryClassroom: !!settings.value.useAuxiliaryClassroom
     }, { merge: true })
     if (authStore.setCongregationName) {
       authStore.setCongregationName(settings.value.congregationName || '')
+    }
+    if (authStore.fetchCongSettings) {
+      await authStore.fetchCongSettings()
     }
     await logActivity(authStore, 'Settings Updated', 'Updated Congregation Settings', null, null, oldSettings, settings.value)
     settingsSuccessMsg.value = 'Congregation settings updated successfully.'

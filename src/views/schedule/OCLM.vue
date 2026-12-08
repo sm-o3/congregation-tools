@@ -29,32 +29,100 @@
         </v-card>
       </v-window-item>
 
-      <!-- Tab 2: Schedule Placeholder -->
+      <!-- Tab 2: Schedule (Single Week S-140 View) -->
       <v-window-item value="schedule">
-        <v-card variant="outlined" class="rounded-xl pa-8 text-center bg-surface">
-          <v-icon size="80" color="info" class="mb-4">mdi-calendar-clock</v-icon>
-          <h2 class="text-h5 font-weight-bold mb-2">OCLM Meeting Schedule</h2>
-          <p class="text-body-1 text-medium-emphasis max-width-600 mx-auto">
-            View, assign, and print student assignments, talks, and meeting parts.
-          </p>
-          <v-chip color="info" variant="tonal" class="mt-4 font-weight-bold">
-            Schedule Module Ready
-          </v-chip>
+        <v-card class="mb-4 rounded-xl border-thin" elevation="1">
+          <v-card-text class="pa-3 pa-sm-4 d-flex align-center justify-space-between flex-wrap ga-3">
+            <!-- Pill Navigation: Previous | Current Week | Next -->
+            <div class="week-nav-pill">
+              <button
+                type="button"
+                class="week-nav-btn week-nav-side"
+                title="Previous Week"
+                @click="shiftScheduleWeek(-7)"
+              >
+                <v-icon size="20">mdi-chevron-double-left</v-icon>
+              </button>
+              <button
+                type="button"
+                class="week-nav-btn week-nav-center"
+                :class="{ 'is-current': isScheduleCurrentWeek }"
+                @click="goToCurrentScheduleWeek"
+              >
+                இந்த வாரம்
+              </button>
+              <button
+                type="button"
+                class="week-nav-btn week-nav-side"
+                title="Next Week"
+                @click="shiftScheduleWeek(7)"
+              >
+                <v-icon size="20">mdi-chevron-double-right</v-icon>
+              </button>
+            </div>
+
+            <div class="d-flex align-center ga-2 flex-wrap">
+              <v-chip color="primary" variant="tonal" size="small" class="font-weight-bold">
+                {{ scheduleWeekInfo.label }} ({{ scheduleWeekInfo.year }})
+              </v-chip>
+              <v-chip
+                v-if="currentScheduleAssignments"
+                color="success"
+                variant="tonal"
+                size="small"
+                prepend-icon="mdi-check-circle"
+              >
+                Scheduled
+              </v-chip>
+              <v-chip
+                v-else
+                color="grey"
+                variant="outlined"
+                size="small"
+              >
+                Not Scheduled Yet
+              </v-chip>
+              <v-btn icon variant="text" @click="printSchedule" title="Print">
+                <v-icon>mdi-printer</v-icon>
+              </v-btn>
+            </div>
+          </v-card-text>
+        </v-card>
+
+        <div v-if="loadingSchedule" class="text-center pa-8">
+          <v-progress-circular indeterminate color="primary" />
+        </div>
+
+        <S140WeekCard
+          v-else-if="currentScheduleWorkbook"
+          :workbook="currentScheduleWorkbook"
+          :timings="computeWeekTimings(currentScheduleWorkbook)"
+          :congregation-name="authStore.congregationName"
+          :use-auxiliary-classroom="useAuxiliaryClassroom"
+          :assignments="currentScheduleAssignments"
+          :editable="false"
+        />
+
+        <v-card v-else variant="outlined" class="rounded-xl pa-8 text-center bg-surface">
+          <v-icon size="56" color="grey" class="mb-3">mdi-calendar-blank-outline</v-icon>
+          <div class="text-h6 font-weight-bold">
+            No workbook or schedule found for {{ scheduleWeekInfo.label }}, {{ scheduleWeekInfo.year }}
+          </div>
+          <div class="text-body-2 text-medium-emphasis mt-1">
+            Sync workbooks in the Workbooks tab or generate a schedule in the Generator tab.
+          </div>
         </v-card>
       </v-window-item>
 
-      <!-- Tab 3: Generator Placeholder -->
+      <!-- Tab 3: Generator -->
       <v-window-item v-if="authStore.isAdmin" value="generator">
-        <v-card variant="outlined" class="rounded-xl pa-8 text-center bg-surface">
-          <v-icon size="80" color="warning" class="mb-4">mdi-cog-sync</v-icon>
-          <h2 class="text-h5 font-weight-bold mb-2">OCLM Schedule Generator</h2>
-          <p class="text-body-1 text-medium-emphasis max-width-600 mx-auto">
-            Automatically generate balanced meeting schedules based on publisher qualifications and assignment history.
-          </p>
-          <v-chip color="warning" variant="tonal" class="mt-4 font-weight-bold">
-            Generator Module Ready
-          </v-chip>
-        </v-card>
+        <OCLMGenerator
+          :congregation-name="authStore.congregationName"
+          :use-auxiliary-classroom="useAuxiliaryClassroom"
+          :parse-week-start-key="parseTamilWeekStartKey"
+          :compute-week-timings="computeWeekTimings"
+          @schedule-generated="handleScheduleGenerated"
+        />
       </v-window-item>
 
       <!-- Tab 4: Workbooks (Active View) -->
@@ -181,126 +249,14 @@
                 </v-expansion-panel-title>
 
                 <v-expansion-panel-text class="pa-3 pa-sm-4">
-                  <div v-if="week.workbook" class="s140-sheet">
-                    <!-- S-140 Header -->
-                    <div class="s140-top-header">
-                      <div class="s140-cong-name">{{ authStore.congregationName || 'சபை' }}</div>
-                      <div class="s140-doc-title">வார நாள் கூட்டத்திற்கான அட்டவணை</div>
-                    </div>
-
-                    <div class="s140-table-wrap">
-                      <table class="s140-table">
-                        <tbody>
-                          <!-- Week & Chairman / Counselor -->
-                          <tr class="s140-meta-row">
-                            <td class="s140-time"></td>
-                            <td class="s140-week-reading">
-                              {{ week.workbook.week_title }}
-                              <span v-if="week.workbook.bible_reading"> | {{ week.workbook.bible_reading }}</span>
-                            </td>
-                            <td class="s140-role-label">சேர்மன்:</td>
-                            <td class="s140-slot" colspan="2"></td>
-                          </tr>
-                          <tr class="s140-meta-row">
-                            <td class="s140-time"></td>
-                            <td></td>
-                            <td class="s140-role-label">துணை வகுப்பின் ஆலோசகர்:</td>
-                            <td class="s140-slot" colspan="2"></td>
-                          </tr>
-
-                          <!-- Opening Song & Prayer -->
-                          <tr>
-                            <td class="s140-time">{{ week.timings.openingSong }}</td>
-                            <td class="s140-part-title">பாட்டு {{ week.workbook.songs.opening ?? '-' }}</td>
-                            <td class="s140-role-label">ஜெபம்:</td>
-                            <td class="s140-slot" colspan="2"></td>
-                          </tr>
-                          <tr>
-                            <td class="s140-time">{{ week.timings.openingComments }}</td>
-                            <td class="s140-part-title" colspan="4">
-                              ஆரம்பக் குறிப்புகள் ({{ week.workbook.opening_comments_minutes ?? 1 }} நிமி.)
-                            </td>
-                          </tr>
-
-                          <!-- Section 1: Treasures -->
-                          <tr class="s140-section-row">
-                            <td colspan="3" class="s140-section-banner s140-treasures">
-                              {{ week.workbook.sections.treasures.title || 'பைபிளில் இருக்கும் புதையல்கள்' }}
-                            </td>
-                            <td class="s140-hall-header">துணை வகுப்பு</td>
-                            <td class="s140-hall-header">மெயின் ஹால்</td>
-                          </tr>
-                          <tr v-for="(part, idx) in week.workbook.sections.treasures.parts" :key="`t-${idx}`">
-                            <td class="s140-time">{{ week.timings.treasures[idx] }}</td>
-                            <td class="s140-part-title">
-                              <span v-if="part.part_number !== null">{{ part.part_number }}. </span>{{ part.title }}
-                              <span v-if="part.duration_minutes" class="s140-duration">({{ part.duration_minutes }} நிமி.)</span>
-                            </td>
-                            <td class="s140-role-label">
-                              {{ idx === week.workbook.sections.treasures.parts.length - 1 ? 'மாணவர்:' : '' }}
-                            </td>
-                            <td class="s140-slot"></td>
-                            <td class="s140-slot"></td>
-                          </tr>
-
-                          <!-- Section 2: Ministry -->
-                          <tr class="s140-section-row">
-                            <td colspan="3" class="s140-section-banner s140-ministry">
-                              {{ week.workbook.sections.ministry.title || 'ஊழியத்தை நன்றாகச் செய்யுங்கள்' }}
-                            </td>
-                            <td class="s140-hall-header">துணை வகுப்பு</td>
-                            <td class="s140-hall-header">மெயின் ஹால்</td>
-                          </tr>
-                          <tr v-for="(part, idx) in week.workbook.sections.ministry.parts" :key="`m-${idx}`">
-                            <td class="s140-time">{{ week.timings.ministry[idx] }}</td>
-                            <td class="s140-part-title">
-                              <span v-if="part.part_number !== null">{{ part.part_number }}. </span>{{ part.title }}
-                              <span v-if="part.duration_minutes" class="s140-duration">({{ part.duration_minutes }} நிமி.)</span>
-                            </td>
-                            <td class="s140-role-label">
-                              {{ part.needs_assistant ? 'மாணவர் / உதவியாளர்:' : 'மாணவர்:' }}
-                            </td>
-                            <td class="s140-slot"></td>
-                            <td class="s140-slot"></td>
-                          </tr>
-
-                          <!-- Section 3: Living as Christians -->
-                          <tr class="s140-section-row">
-                            <td colspan="5" class="s140-section-banner s140-living">
-                              {{ week.workbook.sections.living.title || 'கிறிஸ்தவர்களாக வாழுங்கள்' }}
-                            </td>
-                          </tr>
-                          <tr>
-                            <td class="s140-time">{{ week.timings.middleSong }}</td>
-                            <td class="s140-part-title" colspan="4">பாட்டு {{ week.workbook.songs.middle ?? '-' }}</td>
-                          </tr>
-                          <tr v-for="(part, idx) in week.workbook.sections.living.parts" :key="`l-${idx}`">
-                            <td class="s140-time">{{ week.timings.living[idx] }}</td>
-                            <td class="s140-part-title">
-                              <span v-if="part.part_number !== null">{{ part.part_number }}. </span>{{ part.title }}
-                              <span v-if="part.duration_minutes" class="s140-duration">({{ part.duration_minutes }} நிமி.)</span>
-                            </td>
-                            <td class="s140-role-label">
-                              {{ isBibleStudyPart(part, idx, week.workbook.sections.living.parts.length) ? 'நடத்துபவர்/வாசிப்பவர்:' : '' }}
-                            </td>
-                            <td class="s140-slot" colspan="2"></td>
-                          </tr>
-                          <tr>
-                            <td class="s140-time">{{ week.timings.concludingComments }}</td>
-                            <td class="s140-part-title" colspan="4">
-                              முடிவான குறிப்புகள் ({{ week.workbook.concluding_comments_minutes ?? 3 }} நிமி.)
-                            </td>
-                          </tr>
-                          <tr>
-                            <td class="s140-time">{{ week.timings.closingSong }}</td>
-                            <td class="s140-part-title">பாட்டு {{ week.workbook.songs.closing ?? '-' }}</td>
-                            <td class="s140-role-label">ஜெபம்:</td>
-                            <td class="s140-slot" colspan="2"></td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
+                  <S140WeekCard
+                    v-if="week.workbook"
+                    :workbook="week.workbook"
+                    :timings="week.timings"
+                    :congregation-name="authStore.congregationName"
+                    :use-auxiliary-classroom="useAuxiliaryClassroom"
+                    :editable="false"
+                  />
 
                   <v-card v-else variant="outlined" class="rounded-lg pa-6 text-center bg-surface">
                     <v-icon size="36" color="grey" class="mb-2">mdi-book-off-outline</v-icon>
@@ -329,8 +285,12 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore'
+import { db } from '@/config/firebase'
 import { useAuthStore } from '@/stores/auth'
 import { getMwbIndex, getMwbSchedule, getBimonthlyIssueMonth } from '@/utils/mwb'
+import S140WeekCard from '@/components/schedule/S140WeekCard.vue'
+import OCLMGenerator from '@/components/schedule/OCLMGenerator.vue'
 
 const authStore = useAuthStore()
 const isEditorPublisher = computed(() => authStore.isEditor && authStore.isPublisher)
@@ -361,7 +321,28 @@ const syncMessage = ref('')
 const syncMessageType = ref('info')
 const fileInput = ref(null)
 const workbookWeeksMap = ref({})
+const savedSchedulesMap = ref({})
+const loadingSchedule = ref(false)
+const auxClassroomFallback = ref(false)
 let cachedIndex = null
+
+const useAuxiliaryClassroom = computed(() => {
+  if (authStore.congSettings && typeof authStore.congSettings.useAuxiliaryClassroom === 'boolean') {
+    return authStore.congSettings.useAuxiliaryClassroom
+  }
+  return auxClassroomFallback.value
+})
+
+const getMondayOfWeek = (date) => {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const day = d.getDay()
+  const diff = day === 0 ? -6 : 1 - day
+  d.setDate(d.getDate() + diff)
+  return d
+}
+
+const currentMonday = getMondayOfWeek(new Date())
+const scheduleMonday = ref(new Date(currentMonday))
 
 const currentYear = new Date().getFullYear()
 const currentMonth = new Date().getMonth()
@@ -697,13 +678,123 @@ const handleFileUpload = async (event) => {
   }
 }
 
+const scheduleWeekInfo = computed(() => {
+  const mon = scheduleMonday.value
+  const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6)
+  const mShort = monthShortNames[mon.getMonth()]
+  const sShort = monthShortNames[sun.getMonth()]
+  const label = mon.getMonth() === sun.getMonth()
+    ? `${mShort} ${mon.getDate()} - ${sun.getDate()}`
+    : `${mShort} ${mon.getDate()} - ${sShort} ${sun.getDate()}`
+  return {
+    weekId: toLocalYmd(mon),
+    label,
+    year: mon.getFullYear(),
+    month: mon.getMonth() + 1
+  }
+})
+
+const isScheduleCurrentWeek = computed(() => {
+  return scheduleWeekInfo.value.weekId === toLocalYmd(currentMonday)
+})
+
+const shiftScheduleWeek = (days) => {
+  const next = new Date(scheduleMonday.value)
+  next.setDate(next.getDate() + days)
+  scheduleMonday.value = next
+}
+
+const goToCurrentScheduleWeek = () => {
+  scheduleMonday.value = new Date(currentMonday)
+}
+
+const currentScheduleRecord = computed(() => {
+  return savedSchedulesMap.value[scheduleWeekInfo.value.weekId] || null
+})
+
+const currentScheduleWorkbook = computed(() => {
+  return currentScheduleRecord.value?.workbook || workbookWeeksMap.value[scheduleWeekInfo.value.weekId] || null
+})
+
+const currentScheduleAssignments = computed(() => {
+  return currentScheduleRecord.value?.assignments || null
+})
+
+const ensureScheduleMonthWorkbook = async () => {
+  const { weekId, year, month } = scheduleWeekInfo.value
+  if (workbookWeeksMap.value[weekId]) return
+  try {
+    const issue = await getMwbSchedule(year, month, 'TL', { forceRefresh: false })
+    ingestIssueIntoMap(issue)
+  } catch {
+    // Ignore if unavailable for that month
+  }
+}
+
+const loadSavedOclmSchedules = async () => {
+  loadingSchedule.value = true
+  try {
+    const q = query(collection(db, 'schedules'), where('type', '==', 'oclm'))
+    const snap = await getDocs(q)
+    const map = {}
+    snap.docs.forEach(d => {
+      const data = d.data()
+      if (data.weekId) {
+        map[data.weekId] = { id: d.id, ...data }
+      }
+    })
+    savedSchedulesMap.value = map
+  } catch (err) {
+    console.error('Error loading OCLM schedules:', err)
+  } finally {
+    loadingSchedule.value = false
+  }
+}
+
+const loadAuxSettingFallback = async () => {
+  try {
+    if (typeof authStore.congSettings?.useAuxiliaryClassroom === 'boolean') {
+      auxClassroomFallback.value = authStore.congSettings.useAuxiliaryClassroom
+      return
+    }
+    const snap = await getDoc(doc(db, 'settings', 'meetings'))
+    if (snap.exists() && typeof snap.data().useAuxiliaryClassroom === 'boolean') {
+      auxClassroomFallback.value = snap.data().useAuxiliaryClassroom
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+const handleScheduleGenerated = async (firstWeekId) => {
+  await loadSavedOclmSchedules()
+  if (firstWeekId && /^\d{4}-\d{2}-\d{2}$/.test(firstWeekId)) {
+    const [y, m, d] = firstWeekId.split('-').map(Number)
+    scheduleMonday.value = new Date(y, m - 1, d)
+  }
+  activeTab.value = 'schedule'
+}
+
+const printSchedule = () => {
+  window.print()
+}
+
+watch(scheduleWeekInfo, () => {
+  ensureScheduleMonthWorkbook()
+})
+
 watch(selectedServiceYear, () => {
   if (!hideWorkbooks.value) {
     loadServiceYearWorkbooks()
   }
 })
 
-onMounted(() => {
+onMounted(async () => {
+  await Promise.all([
+    loadAuxSettingFallback(),
+    loadSavedOclmSchedules(),
+    ensureScheduleMonthWorkbook()
+  ])
   if (!hideWorkbooks.value) {
     loadServiceYearWorkbooks()
   }
@@ -715,110 +806,51 @@ onMounted(() => {
   max-width: 600px;
 }
 
-.s140-sheet {
-  border: 1px solid rgba(var(--v-border-color), 0.25);
-  border-radius: 10px;
-  overflow: hidden;
-  background: rgb(var(--v-theme-surface));
-}
-
-.s140-top-header {
-  display: flex;
-  justify-content: space-between;
+.week-nav-pill {
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 2px solid #575A5D;
-  font-weight: 700;
+  background-color: #d7e0e6;
+  border-radius: 9999px;
+  padding: 2px;
+  gap: 2px;
 }
 
-.s140-cong-name {
-  font-size: 1rem;
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.s140-doc-title {
-  font-size: 0.95rem;
-  color: #575A5D;
-}
-
-.s140-table-wrap {
-  overflow-x: auto;
-}
-
-.s140-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
-.s140-table td {
-  padding: 6px 10px;
-  border-bottom: 1px solid rgba(var(--v-border-color), 0.14);
-  vertical-align: middle;
-}
-
-.s140-time {
-  width: 56px;
-  color: #575A5D;
+.week-nav-btn {
+  border: none;
+  background: transparent;
+  color: #2f6f9f;
   font-weight: 600;
-  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border-radius: 9999px;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.s140-week-reading {
-  font-weight: 700;
-  color: rgb(var(--v-theme-on-surface));
+.week-nav-side {
+  width: 48px;
 }
 
-.s140-part-title {
-  font-weight: 500;
-  color: rgb(var(--v-theme-on-surface));
+.week-nav-center {
+  padding: 0 24px;
+  font-size: 0.95rem;
+  background-color: rgba(255, 255, 255, 0.55);
+  border: 2px solid #ffffff;
 }
 
-.s140-duration {
-  color: rgba(var(--v-theme-on-surface), 0.65);
-  font-weight: 400;
-  font-size: 0.82rem;
+.week-nav-center.is-current {
+  background-color: rgba(255, 255, 255, 0.85);
 }
 
-.s140-role-label {
-  color: #575A5D;
-  font-size: 0.8rem;
-  text-align: right;
-  white-space: nowrap;
+.week-nav-btn:hover {
+  background-color: rgba(255, 255, 255, 0.95);
 }
 
-.s140-slot {
-  min-width: 120px;
-  color: rgba(var(--v-theme-on-surface), 0.5);
-}
-
-.s140-section-banner {
-  color: #ffffff;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  padding: 7px 12px !important;
-}
-
-.s140-treasures {
-  background-color: #575A5D;
-}
-
-.s140-ministry {
-  background-color: #BE8900;
-}
-
-.s140-living {
-  background-color: #7E0024;
-}
-
-.s140-hall-header {
-  color: #575A5D;
-  font-weight: 700;
-  font-size: 0.8rem;
-  text-align: center;
-  border-bottom: 1px solid #575A5D !important;
+@media print {
+  .v-tabs, .v-btn, .week-nav-pill {
+    display: none !important;
+  }
 }
 </style>
