@@ -92,7 +92,7 @@
             <v-expansion-panel-text class="pa-3 pa-sm-4">
               <S140WeekCard
                 :workbook="item.workbook"
-                :timings="item.timings"
+                :timings="computeWeekTimings(item.workbook)"
                 :congregation-name="congregationName"
                 :use-auxiliary-classroom="useAuxiliaryClassroom"
                 :assignments="item.assignments"

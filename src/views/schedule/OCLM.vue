@@ -324,6 +324,7 @@ const savedSchedulesMap = ref({})
 const loadingSchedule = ref(false)
 const exportingDocx = ref(false)
 const auxClassroomFallback = ref(false)
+const midweekTimeFallback = ref('18:30')
 const overviewRef = ref(null)
 let cachedIndex = null
 
@@ -332,6 +333,10 @@ const useAuxiliaryClassroom = computed(() => {
     return authStore.congSettings.useAuxiliaryClassroom
   }
   return auxClassroomFallback.value
+})
+
+const midweekMeetingTime = computed(() => {
+  return authStore.congSettings?.midweekMeetingTime || midweekTimeFallback.value || '18:30'
 })
 
 const getMondayOfWeek = (date) => {
@@ -401,44 +406,54 @@ const parseTamilWeekStartKey = (weekTitle, issueYear, issueMonth) => {
   return null
 }
 
-const formatOffsetTime = (totalMinutes) => {
-  const h = Math.floor(totalMinutes / 60)
+const parseStartMinutes = (timeStr) => {
+  if (!timeStr || !String(timeStr).includes(':')) return 18 * 60 + 30
+  const [hStr, mStr] = String(timeStr).split(':')
+  const h = Number(hStr)
+  const m = Number(mStr)
+  if (isNaN(h) || isNaN(m)) return 18 * 60 + 30
+  return h * 60 + m
+}
+
+const formatMeetingTime = (totalMinutes) => {
+  const h24 = Math.floor(totalMinutes / 60) % 24
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12
   const m = totalMinutes % 60
-  return `${h}:${String(m).padStart(2, '0')}`
+  return `${h12}:${String(m).padStart(2, '0')}`
 }
 
 const computeWeekTimings = (wb) => {
   if (!wb) return null
-  let mins = 0
-  const openingSong = formatOffsetTime(mins)
+  let mins = parseStartMinutes(midweekMeetingTime.value)
+  const openingSong = formatMeetingTime(mins)
   mins += 5
-  const openingComments = formatOffsetTime(mins)
+  const openingComments = formatMeetingTime(mins)
   mins += wb.opening_comments_minutes ?? 1
 
   const treasures = (wb.sections?.treasures?.parts || []).map((p) => {
-    const t = formatOffsetTime(mins)
+    const t = formatMeetingTime(mins)
     mins += p.duration_minutes || 0
     return t
   })
 
   const ministry = (wb.sections?.ministry?.parts || []).map((p) => {
-    const t = formatOffsetTime(mins)
+    const t = formatMeetingTime(mins)
     mins += (p.duration_minutes || 0) + 1 // +1 min counsel/transition
     return t
   })
 
-  const middleSong = formatOffsetTime(mins)
+  const middleSong = formatMeetingTime(mins)
   mins += 5
 
   const living = (wb.sections?.living?.parts || []).map((p) => {
-    const t = formatOffsetTime(mins)
+    const t = formatMeetingTime(mins)
     mins += p.duration_minutes || 0
     return t
   })
 
-  const concludingComments = formatOffsetTime(mins)
+  const concludingComments = formatMeetingTime(mins)
   mins += wb.concluding_comments_minutes ?? 3
-  const closingSong = formatOffsetTime(mins)
+  const closingSong = formatMeetingTime(mins)
 
   return {
     openingSong,
@@ -761,15 +776,23 @@ const loadSavedOclmSchedules = async () => {
   }
 }
 
-const loadAuxSettingFallback = async () => {
+const loadMeetingSettingsFallback = async () => {
   try {
     if (typeof authStore.congSettings?.useAuxiliaryClassroom === 'boolean') {
       auxClassroomFallback.value = authStore.congSettings.useAuxiliaryClassroom
-      return
+    }
+    if (authStore.congSettings?.midweekMeetingTime) {
+      midweekTimeFallback.value = authStore.congSettings.midweekMeetingTime
     }
     const snap = await getDoc(doc(db, 'settings', 'meetings'))
-    if (snap.exists() && typeof snap.data().useAuxiliaryClassroom === 'boolean') {
-      auxClassroomFallback.value = snap.data().useAuxiliaryClassroom
+    if (snap.exists()) {
+      const data = snap.data()
+      if (typeof data.useAuxiliaryClassroom === 'boolean') {
+        auxClassroomFallback.value = data.useAuxiliaryClassroom
+      }
+      if (data.midweekMeetingTime) {
+        midweekTimeFallback.value = data.midweekMeetingTime
+      }
     }
   } catch {
     // Ignore
@@ -826,7 +849,7 @@ watch(selectedServiceYear, () => {
 
 onMounted(async () => {
   await Promise.all([
-    loadAuxSettingFallback(),
+    loadMeetingSettingsFallback(),
     loadSavedOclmSchedules(),
     ensureScheduleMonthWorkbook()
   ])
