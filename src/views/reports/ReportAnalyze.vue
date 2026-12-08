@@ -428,8 +428,10 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { collection, getDocs } from 'firebase/firestore'
 import { db } from '@/config/firebase'
+import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
+const authStore = useAuthStore()
 const activeTab = ref('rp-analysis')
 
 const navigateToFilteredPublishers = (filterType) => {
@@ -545,7 +547,13 @@ const filteredPioneers = computed(() => {
   // Filter for Regular Pioneers (Viewer sees only their own RP record)
   let rps = publishers.value.filter(p => p.pioneerType === 'RP')
   if (authStore.isViewer) {
-    rps = rps.filter(p => authStore.userPublisherId && p.id === authStore.userPublisherId)
+    const myNames = [authStore.userPublisherName, authStore.user?.displayName]
+      .filter(Boolean)
+      .map(n => n.trim().toLowerCase())
+    rps = rps.filter(p => {
+      if (authStore.userPublisherId && p.id === authStore.userPublisherId) return true
+      return Boolean(p.name && myNames.includes(p.name.trim().toLowerCase()))
+    })
   }
   
   return rps.map(p => {
