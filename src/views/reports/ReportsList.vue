@@ -508,17 +508,58 @@ const filteredReports = computed(() => {
   }
 
   // Publisher eligibility status filter (from Congregation Stats clicks)
-  if (route.query.status === 'active') {
+  const statusFilter = route.query.status
+  if (statusFilter === 'active') {
     filtered = filtered.filter(r => {
       const publisher = publishers.value.find(p => p.id === r.publisherId)
-      if (!publisher) return false
-      return publisher.role !== 'Inactive Publisher' && publisher.role !== 'Removed' && publisher.role !== 'Children'
+      return publisher && publisher.role !== 'Inactive Publisher' && publisher.role !== 'Removed' && publisher.role !== 'Children'
     })
-  } else if (route.query.status === 'inactive') {
+  } else if (statusFilter === 'inactive') {
     filtered = filtered.filter(r => {
       const publisher = publishers.value.find(p => p.id === r.publisherId)
-      if (!publisher) return true
-      return publisher.role === 'Inactive Publisher' || publisher.role === 'Removed' || publisher.role === 'Children'
+      return !publisher || publisher.role === 'Inactive Publisher' || publisher.role === 'Removed' || publisher.role === 'Children'
+    })
+  }
+
+  // Include publishers matching the Congregation Stats status who haven't submitted a report for the selected month/year
+  if ((statusFilter === 'all' || statusFilter === 'active' || statusFilter === 'inactive') && selectedMonth.value && selectedYear.value) {
+    const monthIndex = months.indexOf(selectedMonth.value)
+    const reportedPublisherIds = new Set(filtered.map(r => r.publisherId))
+
+    const isEligible = (p) => p.role !== 'Inactive Publisher' && p.role !== 'Removed' && p.role !== 'Children'
+    const getPioneerLabel = (pioneerType) => {
+      if (pioneerType === 'RP') return 'Regular Pioneer'
+      if (pioneerType === 'SP') return 'Special Pioneer'
+      if (pioneerType === 'TSP') return 'Temporary Special Pioneer'
+      return 'None'
+    }
+
+    publishers.value.forEach(pub => {
+      if (reportedPublisherIds.has(pub.id)) return
+      if (statusFilter === 'active' && !isEligible(pub)) return
+      if (statusFilter === 'inactive' && isEligible(pub)) return
+
+      if (authStore.isEditor && authStore.userSpiritualRole !== 'Elder') {
+        if (authStore.userGroupId && pub.groupId !== authStore.userGroupId) return
+      }
+
+      const group = groups.value.find(g => g.id === pub.groupId || (Array.isArray(g.members) && g.members.includes(pub.id)))
+      filtered.push({
+        id: `unreported_${pub.id}`,
+        isUnreported: true,
+        month: monthIndex,
+        year: selectedYear.value,
+        publisherId: pub.id,
+        groupId: pub.groupId || group?.id || '',
+        publisher: pub.name || 'Unknown',
+        group: group?.name || 'No Group',
+        pioneer: getPioneerLabel(pub.pioneerType),
+        sharedInMinistry: false,
+        auxiliaryPioneer: false,
+        hours: 0,
+        studies: 0,
+        comments: 'Not reported'
+      })
     })
   }
   
@@ -550,7 +591,7 @@ const saveReport = async () => {
   }
   try {
     loading.value = true
-    const { id, publisher, group, pioneer, no, ...rawData } = editedItem.value
+    const { id, isUnreported, publisher, group, pioneer, no, ...rawData } = editedItem.value
     const data = Object.fromEntries(
       Object.entries({
         ...rawData,
@@ -563,16 +604,33 @@ const saveReport = async () => {
         updatedBy: authStore.user?.uid || null
       }).filter(([, v]) => v !== undefined)
     )
-    await updateDoc(doc(db, 'reports', id), data)
-    await logActivity(
-      authStore,
-      'Report Updated',
-      `Updated report for ${publisher} (${months[editedItem.value.month] || editedItem.value.month} ${editedItem.value.year}) via List`,
-      editedItem.value.month,
-      editedItem.value.year,
-      originalReportItem.value,
-      editedItem.value
-    )
+    if (isUnreported || !id || String(id).startsWith('unreported_')) {
+      await addDoc(collection(db, 'reports'), {
+        ...data,
+        createdAt: serverTimestamp(),
+        createdBy: authStore.user?.uid || null
+      })
+      await logActivity(
+        authStore,
+        'Report Created',
+        `Created report for ${publisher} (${months[editedItem.value.month] || editedItem.value.month} ${editedItem.value.year}) via List`,
+        editedItem.value.month,
+        editedItem.value.year,
+        null,
+        editedItem.value
+      )
+    } else {
+      await updateDoc(doc(db, 'reports', id), data)
+      await logActivity(
+        authStore,
+        'Report Updated',
+        `Updated report for ${publisher} (${months[editedItem.value.month] || editedItem.value.month} ${editedItem.value.year}) via List`,
+        editedItem.value.month,
+        editedItem.value.year,
+        originalReportItem.value,
+        editedItem.value
+      )
+    }
     await loadData()
     closeDialog()
   } catch (error) {
@@ -585,6 +643,10 @@ const saveReport = async () => {
 
 const deleteReport = async (item) => {
   if (!authStore.canDelete) return
+  if (item?.isUnreported || String(item?.id || '').startsWith('unreported_')) {
+    closeDialog()
+    return
+  }
   if (monthStatus.value === 'closed') {
     alert('This month is closed and cannot be edited.')
     return
@@ -615,10 +677,15 @@ const deleteReport = async (item) => {
 
 const deleteSelected = async () => {
   if (!authStore.canDelete) return
-  if (confirm(`Delete ${selected.value.length} selected reports?`)) {
+  const deletableIds = selected.value.filter(id => !String(id).startsWith('unreported_'))
+  if (deletableIds.length === 0) {
+    selected.value = []
+    return
+  }
+  if (confirm(`Delete ${deletableIds.length} selected reports?`)) {
     try {
       loading.value = true
-      const promises = selected.value.map(id => deleteDoc(doc(db, 'reports', id)))
+      const promises = deletableIds.map(id => deleteDoc(doc(db, 'reports', id)))
       await Promise.all(promises)
       selected.value = []
       await loadData()
