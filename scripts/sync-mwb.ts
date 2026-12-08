@@ -153,6 +153,43 @@ function parseWeekHtml(html: string, docId: number) {
     }
   }
 
+  // Fallback for 2027+ HTML layout where songs/comments are in <p> or plain <h3> elements
+  const songElements = body
+    .find("p, h3")
+    .toArray()
+    .map((el) => cleanText($(el).text()))
+    .filter((txt) => SONG_RE.test(txt));
+
+  if (openingSong === null && songElements.length >= 1) {
+    openingSong = extractSongNumber(songElements[0]);
+  }
+  if (middleSong === null && songElements.length >= 2) {
+    middleSong = extractSongNumber(songElements[1]);
+  }
+  if (closingSong === null && songElements.length >= 3) {
+    closingSong = extractSongNumber(songElements[songElements.length - 1]);
+  }
+
+  if (openingCommentsMinutes === null) {
+    for (const el of body.find("p, h3").toArray()) {
+      const txt = cleanText($(el).text());
+      if (/ஆரம்பக் குறிப்புகள்|Opening Comments/i.test(txt)) {
+        openingCommentsMinutes = extractDuration(txt);
+        if (openingCommentsMinutes !== null) break;
+      }
+    }
+  }
+
+  if (concludingCommentsMinutes === null) {
+    for (const el of body.find("p, h3").toArray()) {
+      const txt = cleanText($(el).text());
+      if (/முடிவான குறிப்புகள்|Concluding Comments/i.test(txt)) {
+        concludingCommentsMinutes = extractDuration(txt);
+        if (concludingCommentsMinutes !== null) break;
+      }
+    }
+  }
+
   const sections = {
     treasures: { title: "", parts: [] as Array<Record<string, unknown>> },
     ministry: { title: "", parts: [] as Array<Record<string, unknown>> },

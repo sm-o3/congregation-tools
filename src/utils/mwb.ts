@@ -49,7 +49,7 @@ export interface MwbIndex {
   }>;
 }
 
-const CACHE_PREFIX = "mwb_schedule_v1";
+const CACHE_PREFIX = "mwb_schedule_v2";
 
 /** Map any calendar month (1-12) to its bimonthly MWB start month (1, 3, 5, 7, 9, 11). */
 export function getBimonthlyIssueMonth(month: number): number {
