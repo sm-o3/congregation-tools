@@ -83,7 +83,7 @@
     <v-row>
       <!-- Total Publishers -->
       <v-col cols="6" sm="6" md="3">
-        <v-card hover class="clickable-card stat-card" color="primary" variant="tonal">
+        <v-card hover class="clickable-card stat-card" color="primary" variant="tonal" @click="navigateToReports({ status: 'all' })">
           <v-card-text class="pa-2 pa-sm-4">
             <div class="d-flex align-center justify-space-between flex-wrap ga-1">
               <div class="d-flex align-center">
@@ -103,7 +103,7 @@
 
       <!-- All Active Publishers -->
       <v-col cols="6" sm="6" md="3">
-        <v-card hover class="clickable-card stat-card" color="indigo" variant="tonal">
+        <v-card hover class="clickable-card stat-card" color="indigo" variant="tonal" @click="navigateToReports({ status: 'active' })">
           <v-card-text class="pa-2 pa-sm-4">
             <div class="d-flex align-center justify-space-between flex-wrap ga-1">
               <div class="d-flex align-center">
@@ -123,7 +123,7 @@
 
       <!-- All Inactive Publishers -->
       <v-col cols="6" sm="6" md="3">
-        <v-card hover class="clickable-card stat-card" color="warning" variant="tonal">
+        <v-card hover class="clickable-card stat-card" color="warning" variant="tonal" @click="navigateToReports({ status: 'inactive' })">
           <v-card-text class="pa-2 pa-sm-4">
             <div class="d-flex align-center justify-space-between flex-wrap ga-1">
               <div class="d-flex align-center">

@@ -506,6 +506,21 @@ const filteredReports = computed(() => {
   if (route.query.hasStudies === 'true') {
     filtered = filtered.filter(r => (r.studies || 0) > 0)
   }
+
+  // Publisher eligibility status filter (from Congregation Stats clicks)
+  if (route.query.status === 'active') {
+    filtered = filtered.filter(r => {
+      const publisher = publishers.value.find(p => p.id === r.publisherId)
+      if (!publisher) return false
+      return publisher.role !== 'Inactive Publisher' && publisher.role !== 'Removed' && publisher.role !== 'Children'
+    })
+  } else if (route.query.status === 'inactive') {
+    filtered = filtered.filter(r => {
+      const publisher = publishers.value.find(p => p.id === r.publisherId)
+      if (!publisher) return true
+      return publisher.role === 'Inactive Publisher' || publisher.role === 'Removed' || publisher.role === 'Children'
+    })
+  }
   
   return filtered
 })
