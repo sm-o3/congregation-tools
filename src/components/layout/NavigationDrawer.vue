@@ -260,7 +260,7 @@
       <v-divider class="my-2 opacity-regular"></v-divider>
       
       <v-list-item 
-        v-if="authStore.isAdmin"
+        v-if="authStore.canViewSettings"
         prepend-icon="mdi-cog" 
         title="Settings" 
         to="/admin/settings"

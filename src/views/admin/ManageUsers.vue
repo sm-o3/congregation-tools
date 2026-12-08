@@ -187,17 +187,6 @@
             />
             
             <v-select
-              v-model="userForm.role"
-              :items="appRoles"
-              label="App Access Level"
-              variant="outlined"
-              :rules="[v => !!v || 'App role is required']"
-              class="mb-4"
-              persistent-hint
-              hint="Admin: Full access. Editor: Typical access. Viewer: Read-only."
-            />
-            
-            <v-select
               v-model="userForm.spiritualRole"
               :items="spiritualRoles"
               label="Spiritual Role"
@@ -206,6 +195,19 @@
               persistent-hint
               hint="Affects visibility of specific menu items like Database and Home."
               class="mb-4"
+              @update:model-value="(val) => { if (val === 'Circuit Overseer') userForm.role = 'viewer' }"
+            />
+
+            <v-select
+              v-model="userForm.role"
+              :items="appRoles"
+              label="App Access Level"
+              variant="outlined"
+              :rules="[v => !!v || 'App role is required']"
+              :disabled="userForm.spiritualRole === 'Circuit Overseer'"
+              class="mb-4"
+              persistent-hint
+              :hint="userForm.spiritualRole === 'Circuit Overseer' ? 'Circuit Overseer is strictly restricted to Viewer access (max 10 days).' : 'Admin: Full access. Editor: Typical access. Viewer: Read-only.'"
             />
             
             <v-select
@@ -283,7 +285,7 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { collection, getDocs, doc, setDoc, deleteDoc, serverTimestamp, query, where } from 'firebase/firestore'
+import { collection, getDocs, doc, setDoc, deleteDoc, serverTimestamp, Timestamp, query, where } from 'firebase/firestore'
 import { db } from '@/config/firebase'
 import { useAuthStore } from '@/stores/auth'
 
@@ -328,7 +330,8 @@ const appRoles = [
 const spiritualRoles = [
   'Elder',
   'Ministerial Servant',
-  'Publisher'
+  'Publisher',
+  'Circuit Overseer'
 ]
 
 const headers = [
@@ -424,12 +427,16 @@ const saveUser = async () => {
       // The auth store will update the actual UID when they log in
       const docId = `temp_${emailLower.replace(/[^a-zA-Z0-9]/g, '_')}`
       
+      const isCO = userForm.value.spiritualRole === 'Circuit Overseer'
+      const expiresAt = isCO ? Timestamp.fromDate(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)) : null
+
       await setDoc(doc(db, 'users', docId), {
         email: emailLower,
         displayName: userForm.value.displayName,
-        role: userForm.value.role,
+        role: isCO ? 'viewer' : userForm.value.role,
         spiritualRole: userForm.value.spiritualRole,
         groupId: userForm.value.role === 'editor' ? userForm.value.groupId || null : null,
+        accessExpiresAt: expiresAt,
         uid: null, // Will be populated on first login
         createdAt: serverTimestamp()
       })
@@ -437,12 +444,16 @@ const saveUser = async () => {
       successMsg.value = `User ${userForm.value.displayName} added successfully.`
     } else {
       // Editing existing user
+      const isCO = userForm.value.spiritualRole === 'Circuit Overseer'
+      const expiresAt = isCO ? Timestamp.fromDate(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)) : null
+
       await setDoc(doc(db, 'users', userForm.value.id), {
         displayName: userForm.value.displayName,
         email: emailLower,
-        role: userForm.value.role,
+        role: isCO ? 'viewer' : userForm.value.role,
         spiritualRole: userForm.value.spiritualRole,
-        groupId: userForm.value.role === 'editor' ? userForm.value.groupId || null : null
+        groupId: userForm.value.role === 'editor' ? userForm.value.groupId || null : null,
+        accessExpiresAt: expiresAt
         // Preserving UID and createdAt happens naturally with setDoc + merge if we used merge: true,
         // but since we fetched everything, we should merge.
       }, { merge: true })

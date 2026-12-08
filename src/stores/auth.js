@@ -19,6 +19,7 @@ export const useAuthStore = defineStore('auth', () => {
     const userPublisherId = ref(null)
     const userPublisherName = ref(null)
     const userPioneerType = ref(null)
+    const userAccessExpiresAt = ref(null)
     const loading = ref(true)
     const error = ref(null)
 
@@ -179,6 +180,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     // Spiritual Role Getters
     const isViewer = computed(() => userRole.value === 'viewer')
+    const isCircuitOverseer = computed(() => userSpiritualRole.value === 'Circuit Overseer')
     const isRP = computed(() => userPioneerType.value === 'RP')
     const isElder = computed(() => userSpiritualRole.value === 'Elder')
     const isMS = computed(() => userSpiritualRole.value === 'Ministerial Servant')
@@ -199,7 +201,7 @@ export const useAuthStore = defineStore('auth', () => {
     // Home: Admin, and Editor (Elder).
     // Hidden for Viewer, Editor - Publisher and Editor - Ministerial Servant roles
     const canViewHome = computed(() => {
-        if (isAdmin.value) return true
+        if (isAdmin.value || isCircuitOverseer.value) return true
         if (isViewer.value) return false
         if (isEditor.value && (isPublisher.value || isMS.value)) return false
         return isEditor.value || isPublisher.value
@@ -210,32 +212,33 @@ export const useAuthStore = defineStore('auth', () => {
 
     // Congregation -> Overview: Hidden for Viewer, Editor - Publisher and Editor - Ministerial Servant roles
     const canViewCongregationOverview = computed(() => {
-        if (isAdmin.value) return true
+        if (isAdmin.value || isCircuitOverseer.value) return true
         if (isViewer.value) return false
         if (isEditor.value && (isPublisher.value || isMS.value)) return false
         return isEditor.value
     })
     
-    // Publishers List: Admin, or Editor who is Elder. Hidden for Viewer, Editor (Publisher) and Editor (Ministerial Servant).
+    // Publishers List: Admin, Circuit Overseer, or Editor who is Elder. Hidden for regular Viewer, Editor (Publisher) and Editor (Ministerial Servant).
     const canViewPublishersList = computed(() => {
-        if (isAdmin.value) return true
+        if (isAdmin.value || isCircuitOverseer.value) return true
         if (isViewer.value) return false
         if (isEditor.value && (isPublisher.value || isMS.value)) return false
         return isEditor.value
     })
 
-    // Groups menu (/congregation/groups): Admin only (hidden for Editor & Viewer)
-    const canViewGroups = computed(() => isAdmin.value)
+    // Groups menu (/congregation/groups): Admin or Circuit Overseer (read-only)
+    const canViewGroups = computed(() => isAdmin.value || isCircuitOverseer.value)
     // Groups List (/congregation/groups-list): Admin, Editor, Viewer
     const canViewGroupsList = computed(() => isAdmin.value || isEditor.value || isViewer.value)
-    // Emergency Contacts: Admin, Editor (hidden for Viewer)
-    const canViewEmergencyContacts = computed(() => isAdmin.value || isEditor.value)
+    // Emergency Contacts: Admin, Editor, Circuit Overseer (hidden for regular Viewer)
+    const canViewEmergencyContacts = computed(() => isAdmin.value || isEditor.value || isCircuitOverseer.value)
 
     // Reports: Admin, Editor, Viewer, Publisher, Service Overseer
     const canViewReports = computed(() => isAdmin.value || isEditor.value || isViewer.value || isPublisher.value || isServiceOverseer.value)
 
     // Reports -> Overview
     const canViewReportsOverview = computed(() => {
+        if (isCircuitOverseer.value) return true
         if (isViewer.value) return false
         return isAdmin.value || isEditor.value || isPublisher.value || isServiceOverseer.value
     })
@@ -258,12 +261,14 @@ export const useAuthStore = defineStore('auth', () => {
 
     // Reports -> Reports List
     const canViewReportsList = computed(() => {
+        if (isCircuitOverseer.value) return true
         if (isViewer.value) return false
         return isAdmin.value || isEditor.value
     })
 
     // Reports -> Meeting Attendance List: Only for Attendants (for Editor-Publisher and Editor-MS roles)
     const canViewMeetingAttendanceList = computed(() => {
+        if (isCircuitOverseer.value) return true
         if (isViewer.value) return false
         if (isAdmin.value) return true
         if (isEditor.value && (isPublisher.value || isMS.value)) {
@@ -272,20 +277,21 @@ export const useAuthStore = defineStore('auth', () => {
         return isAdmin.value || isEditor.value
     })
     
-    // Publisher Record: View allowed for Admin, Editor, and Viewer (own record only). (Edit access is restricted to Admin only)
+    // Publisher Record: View allowed for Admin, Editor, and Viewer (own record only, or all for CO). (Edit access is restricted to Admin only)
     const canViewPublisherRecord = computed(() => isAdmin.value || isViewer.value || (isEditor.value && !isPublisher.value))
     const canEditPublisherRecord = computed(() => isAdmin.value)
 
-    // Service Year Analyse: Admin, Service Overseer, or Viewer who is RP (own RP data only)
+    // Service Year Analyse: Admin, Service Overseer, Circuit Overseer, or Viewer who is RP (own RP data only)
     const canViewReportAnalyze = computed(() => {
+        if (isCircuitOverseer.value) return true
         if (isViewer.value) return isRP.value
         return isAdmin.value || isServiceOverseer.value
     })
     const canViewSchedule = computed(() => isAdmin.value || isEditor.value || isViewer.value)
 
-    // Schedule -> Overview: Hidden for Viewer and Editor - Publisher role
+    // Schedule -> Overview: Hidden for regular Viewer and Editor - Publisher role
     const canViewScheduleOverview = computed(() => {
-        if (isAdmin.value) return true
+        if (isAdmin.value || isCircuitOverseer.value) return true
         if (isViewer.value) return false
         if (isEditor.value && isPublisher.value) return false
         return isEditor.value
@@ -315,19 +321,20 @@ export const useAuthStore = defineStore('auth', () => {
         return isEditor.value || isTerritoryServant.value || isTerritoryAssistant.value || isServiceOverseer.value
     })
     
-    // Territory Overview & S-13: Admin, Service Overseer, Territory Servant, Territory Assistant (hidden for Viewer and regular Editor)
+    // Territory Overview & S-13: Admin, Circuit Overseer, Service Overseer, Territory Servant, Territory Assistant
     const canViewTerritoryOverview = computed(() => {
+        if (isAdmin.value || isCircuitOverseer.value) return true
         if (isViewer.value) return false
-        if (isAdmin.value) return true
         if (isServiceOverseer.value || isTerritoryServant.value || isTerritoryAssistant.value) return true
         return false
     })
     const canViewTerritoryS13 = computed(() => {
+        if (isAdmin.value || isCircuitOverseer.value) return true
         if (isViewer.value) return false
-        if (isAdmin.value) return true
         if (isServiceOverseer.value || isTerritoryServant.value || isTerritoryAssistant.value) return true
         return false
     })
+    const canViewSettings = computed(() => isAdmin.value || isCircuitOverseer.value)
 
     const hasAccess = computed(() => isAdmin.value || isEditor.value || isViewer.value || isPublisher.value || isServiceOverseer.value || isTerritoryServant.value || isTerritoryAssistant.value)
 
@@ -419,7 +426,44 @@ export const useAuthStore = defineStore('auth', () => {
                     await updateDoc(doc(db, 'users', docId), { uid: uid })
                 }
 
-                userRole.value = userData.role
+                // Check expiration for Circuit Overseer (max 10 days)
+                if (userData.spiritualRole === 'Circuit Overseer') {
+                    let expiresMs = null
+                    if (userData.accessExpiresAt) {
+                        expiresMs = userData.accessExpiresAt.toMillis
+                            ? userData.accessExpiresAt.toMillis()
+                            : new Date(userData.accessExpiresAt).getTime()
+                    } else if (userData.createdAt) {
+                        const createdMs = userData.createdAt.toMillis
+                            ? userData.createdAt.toMillis()
+                            : new Date(userData.createdAt).getTime()
+                        if (!isNaN(createdMs)) {
+                            expiresMs = createdMs + 10 * 24 * 60 * 60 * 1000
+                        }
+                    }
+
+                    if (!expiresMs || isNaN(expiresMs) || Date.now() >= expiresMs) {
+                        try {
+                            await deleteDoc(doc(db, 'users', docId))
+                        } catch (delErr) {
+                            console.warn('Could not delete expired Circuit Overseer user doc:', delErr)
+                        }
+                        userRole.value = null
+                        userSpiritualRole.value = null
+                        userGroupId.value = null
+                        userPublisherId.value = null
+                        userPublisherName.value = null
+                        userPioneerType.value = null
+                        userAccessExpiresAt.value = null
+                        error.value = 'Your Circuit Overseer access has expired (10-day maximum). Please request access again.'
+                        return null
+                    }
+                    userAccessExpiresAt.value = expiresMs
+                } else {
+                    userAccessExpiresAt.value = null
+                }
+
+                userRole.value = userData.spiritualRole === 'Circuit Overseer' ? 'viewer' : userData.role
                 userSpiritualRole.value = userData.spiritualRole || 'Publisher' // Default to Publisher if not set
                 userGroupId.value = userData.groupId || null
                 if (userData.publisherId) {
@@ -462,7 +506,9 @@ export const useAuthStore = defineStore('auth', () => {
             if (!userData) {
                 // User not authorized - sign them out
                 await signOut(auth)
-                error.value = 'Access denied. You are not authorized to use this application.'
+                if (!error.value) {
+                    error.value = 'Access denied. You are not authorized to use this application.'
+                }
                 user.value = null
                 userRole.value = null
                 userSpiritualRole.value = null
@@ -554,6 +600,7 @@ export const useAuthStore = defineStore('auth', () => {
         userPublisherId,
         userPublisherName,
         userPioneerType,
+        userAccessExpiresAt,
         congSettings,
         congregationName,
         loading,
@@ -571,6 +618,7 @@ export const useAuthStore = defineStore('auth', () => {
         canDelete,
         isEditor,
         isViewer,
+        isCircuitOverseer,
         isRP,
         isElder,
         isMS,
@@ -601,6 +649,7 @@ export const useAuthStore = defineStore('auth', () => {
         canViewTerritory,
         canViewTerritoryOverview,
         canViewTerritoryS13,
+        canViewSettings,
         // Actions
         fetchCongSettings,
         setCongregationName,

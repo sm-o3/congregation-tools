@@ -457,7 +457,7 @@ const getPublisherPdfFileName = (pub) => {
 // Filtered publishers array applying Editor restrictions & Filter Mode
 const filteredPublishers = computed(() => {
   let list = publishers.value
-  if (authStore.isViewer) {
+  if (authStore.isViewer && !authStore.isCircuitOverseer) {
     return list.filter(p => authStore.userPublisherId && p.id === authStore.userPublisherId)
   }
   if (authStore.isEditor && authStore.userGroupId) {
@@ -472,7 +472,7 @@ const filteredPublishers = computed(() => {
 })
 
 watch(filteredPublishers, (newList) => {
-  if (authStore.isViewer && newList.length > 0 && selectedPublisherId.value !== newList[0].id) {
+  if (authStore.isViewer && !authStore.isCircuitOverseer && newList.length > 0 && selectedPublisherId.value !== newList[0].id) {
     selectedPublisherId.value = newList[0].id
     loadPublisherData()
     return

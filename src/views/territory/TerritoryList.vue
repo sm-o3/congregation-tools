@@ -668,7 +668,7 @@ const sortedTerritories = computed(() => {
 const filteredTerritories = computed(() => {
   let list = [...sortedTerritories.value]
 
-  if (authStore.isViewer) {
+  if (authStore.isViewer && !authStore.isCircuitOverseer) {
     const myNames = [authStore.userPublisherName, authStore.user?.displayName]
       .filter(Boolean)
       .map(n => n.trim().toLowerCase())
@@ -708,14 +708,14 @@ onMounted(async () => {
     loadTerritories(),
     loadGroups()
   ]
-  if (authStore.isViewer) {
+  if (authStore.isViewer && !authStore.isCircuitOverseer) {
     tasks.push(loadTerritoryAssignments())
   }
   await Promise.all(tasks)
 })
 
-watch(() => authStore.isViewer, (isViewer) => {
-  if (isViewer && territoryAssignments.value.length === 0) {
+watch(() => [authStore.isViewer, authStore.isCircuitOverseer], ([isViewer, isCO]) => {
+  if (isViewer && !isCO && territoryAssignments.value.length === 0) {
     loadTerritoryAssignments()
   }
 })

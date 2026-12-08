@@ -7,9 +7,24 @@ service cloud.firestore {
       return request.auth != null;
     }
     
+    // Helper function to get the authenticated user's document data
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
     // Helper function to get user role from users collection
     function getUserRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+      return getUserData().role;
+    }
+
+    // Helper function to check if a Circuit Overseer's temporary access has expired
+    function isCircuitOverseerExpired() {
+      let data = getUserData();
+      return 'spiritualRole' in data &&
+             data.spiritualRole == 'Circuit Overseer' &&
+             (!('accessExpiresAt' in data) ||
+              !(data.accessExpiresAt is timestamp) ||
+              request.time >= data.accessExpiresAt);
     }
     
     // Helper function to check if user is admin
@@ -22,9 +37,9 @@ service cloud.firestore {
       return isAuthenticated() && getUserRole() == 'editor';
     }
     
-    // Helper function to check if user is viewer
+    // Helper function to check if user is viewer (and not an expired Circuit Overseer)
     function isViewer() {
-      return isAuthenticated() && getUserRole() == 'viewer';
+      return isAuthenticated() && getUserRole() == 'viewer' && !isCircuitOverseerExpired();
     }
     
     // Helper function to check if user has write-capable access (admin or editor)
@@ -73,15 +88,26 @@ service cloud.firestore {
     
     // Meeting Attendance collection
     match /meetingAttendance/{attendanceId} {
-      allow read: if hasAccess();
+      allow read: if canReadData();
       allow create, update: if hasAccess();
       allow delete: if isAdmin();
     }
     
+    // Helper function to validate an unauthenticated 'Access Requested' log entry from the login screen
+    function isValidAccessRequestedLog(data) {
+      return data.keys().hasAll(['timestamp', 'userId', 'userName', 'action', 'details']) &&
+             data.keys().hasOnly(['timestamp', 'userId', 'userName', 'action', 'details', 'month', 'year', 'newData']) &&
+             data.action == 'Access Requested' &&
+             data.timestamp == request.time &&
+             data.userId == 'anonymous' &&
+             data.userName is string && data.userName.size() > 0 && data.userName.size() <= 100 &&
+             data.details is string && data.details.size() > 0 && data.details.size() <= 500;
+    }
+
     // Logs collection
     match /logs/{logId} {
       allow read: if isAdmin();
-      allow create: if hasAccess();
+      allow create: if hasAccess() || isValidAccessRequestedLog(request.resource.data);
       allow update, delete: if isAdmin();
     }
 
@@ -135,15 +161,17 @@ service cloud.firestore {
     //   - email: string (required, 1..254 chars, valid email format)
     //   - status: string (required, 'pending' on create, 1..50 chars on update)
     //   - createdAt: timestamp (required, immutable, must equal request.time on create)
+    //   - isCircuitOverseer: bool (optional)
     // ===============================================================
     function isValidAccessRequest(data) {
       return data.keys().hasAll(['name', 'email', 'status', 'createdAt']) &&
-             data.keys().hasOnly(['name', 'email', 'status', 'createdAt']) &&
+             data.keys().hasOnly(['name', 'email', 'status', 'createdAt', 'isCircuitOverseer']) &&
              data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
              data.email is string && data.email.size() > 0 && data.email.size() <= 254 &&
              data.email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") &&
              data.status is string && data.status.size() > 0 && data.status.size() <= 50 &&
-             data.createdAt is timestamp;
+             data.createdAt is timestamp &&
+             (!('isCircuitOverseer' in data) || data.isCircuitOverseer is bool);
     }
 
     // Access Requests collection

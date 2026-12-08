@@ -156,6 +156,16 @@
               </div>
 
               <v-row dense>
+                <v-col cols="12">
+                  <v-checkbox
+                    v-model="requestSelections[req.id].isCircuitOverseer"
+                    label="Circuit Overseer"
+                    color="primary"
+                    density="compact"
+                    hide-details
+                    @update:model-value="(val) => { if (val) requestSelections[req.id].role = 'viewer' }"
+                  />
+                </v-col>
                 <v-col cols="12" sm="5">
                   <v-select
                     v-model="requestSelections[req.id].role"
@@ -165,11 +175,15 @@
                     label="Access Level"
                     variant="outlined"
                     density="compact"
+                    :disabled="requestSelections[req.id].isCircuitOverseer"
+                    :hint="requestSelections[req.id].isCircuitOverseer ? 'Strictly Viewer only (max 10 days)' : ''"
+                    :persistent-hint="requestSelections[req.id].isCircuitOverseer"
                     hide-details="auto"
                   />
                 </v-col>
                 <v-col cols="12" sm="7">
                   <v-autocomplete
+                    v-if="!requestSelections[req.id].isCircuitOverseer"
                     v-model="requestSelections[req.id].publisherId"
                     :items="publisherOptions"
                     item-title="title"
@@ -190,6 +204,15 @@
                       </v-list-item>
                     </template>
                   </v-autocomplete>
+                  <v-alert
+                    v-else
+                    type="info"
+                    variant="tonal"
+                    density="compact"
+                    class="text-caption mb-0"
+                  >
+                    Circuit Overseer receives temporary Viewer access for 10 days.
+                  </v-alert>
                 </v-col>
               </v-row>
 
@@ -208,7 +231,7 @@
                   variant="flat"
                   size="small"
                   prepend-icon="mdi-check"
-                  :disabled="!requestSelections[req.id]?.role || !requestSelections[req.id]?.publisherId"
+                  :disabled="!requestSelections[req.id]?.role || (!requestSelections[req.id]?.isCircuitOverseer && !requestSelections[req.id]?.publisherId)"
                   :loading="processingRequestId === req.id"
                   @click="approveRequest(req)"
                 >
@@ -242,7 +265,8 @@ import {
   setDoc,
   updateDoc,
   onSnapshot,
-  serverTimestamp
+  serverTimestamp,
+  Timestamp
 } from 'firebase/firestore'
 import { db } from '@/config/firebase'
 import { logActivity } from '@/utils/logging'
@@ -303,9 +327,11 @@ const ensureRequestSelections = () => {
       const matchedPub = publisherOptions.value.find(
         p => p.name && p.name.trim().toLowerCase() === reqNameLower
       )
+      const isCO = Boolean(req.isCircuitOverseer)
       requestSelections[req.id] = {
-        role: 'editor',
-        publisherId: matchedPub ? matchedPub.id : null
+        isCircuitOverseer: isCO,
+        role: isCO ? 'viewer' : 'editor',
+        publisherId: isCO ? null : (matchedPub ? matchedPub.id : null)
       }
     }
   })
@@ -374,15 +400,23 @@ const formatRequestDate = (ts) => {
 
 const approveRequest = async (req) => {
   const sel = requestSelections[req.id]
-  if (!sel?.role || !sel?.publisherId) {
-    notifError.value = 'Please select both Access Level and a Congregation Publisher.'
+  const isCO = Boolean(sel?.isCircuitOverseer)
+  const effectiveRole = isCO ? 'viewer' : sel?.role
+
+  if (!effectiveRole || (!isCO && !sel?.publisherId)) {
+    notifError.value = isCO
+      ? 'Please confirm Access Level.'
+      : 'Please select both Access Level and a Congregation Publisher.'
     return
   }
 
-  const pub = publishers.value.find(p => p.id === sel.publisherId)
-  if (!pub) {
-    notifError.value = 'Selected publisher not found in congregation.'
-    return
+  let pub = null
+  if (!isCO) {
+    pub = publishers.value.find(p => p.id === sel.publisherId)
+    if (!pub) {
+      notifError.value = 'Selected publisher not found in congregation.'
+      return
+    }
   }
 
   processingRequestId.value = req.id
@@ -394,19 +428,22 @@ const approveRequest = async (req) => {
     const existingDoc = existingSnap.docs[0]
     const userDocId = existingDoc ? existingDoc.id : `user_${Date.now()}`
 
-    const spiritualRole = (pub.role && ['Elder', 'Ministerial Servant', 'Publisher'].includes(pub.role))
-      ? pub.role
-      : 'Publisher'
+    const spiritualRole = isCO
+      ? 'Circuit Overseer'
+      : ((pub.role && ['Elder', 'Ministerial Servant', 'Publisher'].includes(pub.role)) ? pub.role : 'Publisher')
+
+    const expiresAtDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)
 
     const userData = {
-      displayName: req.name?.trim() || pub.name,
+      displayName: req.name?.trim() || pub?.name || emailLower,
       email: emailLower,
-      role: sel.role,
+      role: effectiveRole,
       spiritualRole,
-      groupId: pub.groupId || null,
-      publisherId: pub.id,
-      publisherName: pub.name,
-      isHostAdmin: false
+      groupId: isCO ? null : (pub.groupId || null),
+      publisherId: isCO ? null : pub.id,
+      publisherName: isCO ? null : pub.name,
+      isHostAdmin: false,
+      ...(isCO ? { accessExpiresAt: Timestamp.fromDate(expiresAtDate) } : {})
     }
     if (!existingDoc) {
       userData.createdAt = serverTimestamp()
@@ -417,17 +454,20 @@ const approveRequest = async (req) => {
       status: 'approved'
     })
 
+    const approverName = authStore.user?.displayName || authStore.user?.email || 'Admin'
+    const requestedAtStr = formatRequestDate(req.createdAt)
+    const coNote = isCO ? ` as Circuit Overseer (expires ${expiresAtDate.toLocaleDateString()})` : ''
     await logActivity(
       authStore,
-      existingDoc ? 'User Updated' : 'User Created',
-      `Approved access request for ${userData.displayName} (${emailLower}) as ${sel.role}`,
+      'Access Approved',
+      `Approved access request for ${userData.displayName} (${emailLower}) as ${effectiveRole}${coNote} | Requested: ${requestedAtStr} | Approved by: ${approverName}`,
       null,
       null,
-      existingDoc ? existingDoc.data() : null,
+      existingDoc ? existingDoc.data() : { requestedAt: requestedAtStr, requestName: req.name, requestEmail: emailLower },
       userData
     )
 
-    notifSuccess.value = `Approved ${userData.displayName} as ${sel.role}.`
+    notifSuccess.value = `Approved ${userData.displayName} as ${isCO ? 'Circuit Overseer (Viewer, 10 days)' : effectiveRole}.`
   } catch (err) {
     console.error('Error approving access request:', err)
     notifError.value = 'Failed to approve access request.'
@@ -444,6 +484,16 @@ const rejectRequest = async (req) => {
     await updateDoc(doc(db, 'accessRequests', req.id), {
       status: 'rejected'
     })
+    const approverName = authStore.user?.displayName || authStore.user?.email || 'Admin'
+    await logActivity(
+      authStore,
+      'Access Rejected',
+      `Rejected access request for ${req.name} (${req.email}) | Requested: ${formatRequestDate(req.createdAt)} | Rejected by: ${approverName}`,
+      null,
+      null,
+      { status: 'pending', name: req.name, email: req.email },
+      { status: 'rejected' }
+    )
     notifSuccess.value = `Rejected access request for ${req.name}.`
   } catch (err) {
     console.error('Error rejecting access request:', err)

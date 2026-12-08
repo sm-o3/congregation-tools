@@ -294,19 +294,20 @@ import OCLMOverview from '@/components/schedule/OCLMOverview.vue'
 const authStore = useAuthStore()
 const isEditorPublisher = computed(() => authStore.isEditor && authStore.isPublisher)
 const isEditorMS = computed(() => authStore.isEditor && authStore.isMS)
-const hideOverview = computed(() => authStore.isViewer || isEditorPublisher.value)
-const hideWorkbooks = computed(() => authStore.isViewer || (authStore.isEditor && (authStore.isPublisher || authStore.isMS)))
+const isRestrictedViewer = computed(() => authStore.isViewer && !authStore.isCircuitOverseer)
+const hideOverview = computed(() => isRestrictedViewer.value || isEditorPublisher.value)
+const hideWorkbooks = computed(() => isRestrictedViewer.value || (authStore.isEditor && (authStore.isPublisher || authStore.isMS)))
 
 const getInitialTab = () => {
-  if (authStore.isViewer || isEditorPublisher.value) return 'schedule'
+  if (isRestrictedViewer.value || isEditorPublisher.value) return 'schedule'
   if (isEditorMS.value) return 'overview'
   return 'workbooks'
 }
 
 const activeTab = ref(getInitialTab())
 
-watch([() => authStore.isViewer, isEditorPublisher, isEditorMS], () => {
-  if (authStore.isViewer) {
+watch([isRestrictedViewer, isEditorPublisher, isEditorMS], () => {
+  if (isRestrictedViewer.value) {
     activeTab.value = 'schedule'
   } else if (isEditorPublisher.value && (activeTab.value === 'overview' || activeTab.value === 'workbooks')) {
     activeTab.value = 'schedule'

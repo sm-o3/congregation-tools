@@ -112,6 +112,16 @@
               prepend-inner-icon="mdi-email-outline"
               :rules="emailRules"
               :disabled="!!requestSuccess"
+              class="mb-2"
+            />
+            <v-checkbox
+              v-model="requestForm.isCircuitOverseer"
+              label="Circuit Overseer"
+              color="primary"
+              density="comfortable"
+              hint="Temporary Viewer access (valid for max 10 days)"
+              persistent-hint
+              :disabled="!!requestSuccess"
             />
           </v-form>
         </v-card-text>
@@ -155,7 +165,8 @@ const requestSuccess = ref('')
 const requestError = ref('')
 const requestForm = ref({
   name: '',
-  email: ''
+  email: '',
+  isCircuitOverseer: false
 })
 
 const emailRules = [
@@ -164,7 +175,7 @@ const emailRules = [
 ]
 
 const openRequestDialog = () => {
-  requestForm.value = { name: '', email: '' }
+  requestForm.value = { name: '', email: '', isCircuitOverseer: false }
   requestSuccess.value = ''
   requestError.value = ''
   requestDialog.value = true
@@ -183,12 +194,38 @@ const submitAccessRequest = async () => {
   submittingRequest.value = true
   requestError.value = ''
   try {
+    const cleanName = requestForm.value.name.trim()
+    const cleanEmail = requestForm.value.email.trim().toLowerCase()
+    const isCO = Boolean(requestForm.value.isCircuitOverseer)
+
     await addDoc(collection(db, 'accessRequests'), {
-      name: requestForm.value.name.trim(),
-      email: requestForm.value.email.trim().toLowerCase(),
+      name: cleanName,
+      email: cleanEmail,
+      isCircuitOverseer: isCO,
       status: 'pending',
       createdAt: serverTimestamp()
     })
+
+    // Record in Activity Logs (who requested access and when)
+    try {
+      await addDoc(collection(db, 'logs'), {
+        timestamp: serverTimestamp(),
+        userId: 'anonymous',
+        userName: cleanName,
+        action: 'Access Requested',
+        details: `${cleanName} (${cleanEmail}) requested access${isCO ? ' as Circuit Overseer' : ''}`,
+        month: null,
+        year: null,
+        newData: {
+          name: cleanName,
+          email: cleanEmail,
+          isCircuitOverseer: isCO
+        }
+      })
+    } catch (logErr) {
+      console.warn('Could not log access request:', logErr)
+    }
+
     requestSuccess.value = 'Access request submitted! An administrator will review your request.'
   } catch (err) {
     console.error('Error submitting access request:', err)

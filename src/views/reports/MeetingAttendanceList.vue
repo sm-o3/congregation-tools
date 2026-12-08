@@ -78,6 +78,7 @@
             <!-- Desktop Action Buttons -->
             <div class="d-none d-md-flex align-center ga-2">
               <v-btn
+                v-if="authStore.canViewAddMeetingAttendance"
                 color="primary"
                 to="/reports/add-meeting-attendance"
                 prepend-icon="mdi-plus"
@@ -141,7 +142,7 @@
                   </v-btn>
                 </template>
                 <v-list>
-                  <v-list-item to="/reports/add-meeting-attendance" prepend-icon="mdi-plus">
+                  <v-list-item v-if="authStore.canViewAddMeetingAttendance" to="/reports/add-meeting-attendance" prepend-icon="mdi-plus">
                     <v-list-item-title>Add Attendance</v-list-item-title>
                   </v-list-item>
                   <v-list-item v-if="authStore.isAdmin" @click="triggerFileInput" prepend-icon="mdi-import">

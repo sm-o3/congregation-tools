@@ -390,7 +390,7 @@ const initializeGroupMembers = () => {
     // All publishers belonging to this group (hide Inactive/Removed for Viewer)
     const groupPubs = publishers.value.filter(p => {
       if (p.groupId !== group.id) return false
-      if (authStore.isViewer && (p.role === 'Inactive Publisher' || p.role === 'Removed')) return false
+      if (authStore.isViewer && !authStore.isCircuitOverseer && (p.role === 'Inactive Publisher' || p.role === 'Removed')) return false
       return true
     })
     

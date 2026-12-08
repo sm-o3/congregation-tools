@@ -11,11 +11,11 @@
 
     <v-tabs v-model="activeTab" color="primary" class="mb-6" show-arrows>
       <v-tab value="congregation" prepend-icon="mdi-domain">Congregation Settings</v-tab>
-      <v-tab value="users" prepend-icon="mdi-account-multiple-outline">Manage Users</v-tab>
-      <v-tab value="logs" prepend-icon="mdi-history">Activity Logs</v-tab>
-      <v-tab value="theme" prepend-icon="mdi-palette-outline">Theme</v-tab>
-      <v-tab value="about" prepend-icon="mdi-information-outline">About</v-tab>
-      <v-tab value="help" prepend-icon="mdi-help-circle-outline">Help</v-tab>
+      <v-tab v-if="authStore.isAdmin" value="users" prepend-icon="mdi-account-multiple-outline">Manage Users</v-tab>
+      <v-tab v-if="authStore.isAdmin" value="logs" prepend-icon="mdi-history">Activity Logs</v-tab>
+      <v-tab v-if="authStore.isAdmin" value="theme" prepend-icon="mdi-palette-outline">Theme</v-tab>
+      <v-tab v-if="authStore.isAdmin" value="about" prepend-icon="mdi-information-outline">About</v-tab>
+      <v-tab v-if="authStore.isAdmin" value="help" prepend-icon="mdi-help-circle-outline">Help</v-tab>
     </v-tabs>
 
     <v-window v-model="activeTab" :touch="false">
@@ -57,7 +57,8 @@
                     label="Congregation Name"
                     prepend-icon="mdi-account-group"
                     variant="outlined"
-                    :disabled="savingSettings"
+                    :disabled="savingSettings || !authStore.isAdmin"
+                    :readonly="!authStore.isAdmin"
                     placeholder="Enter congregation name"
                     class="mb-4"
                   />
@@ -68,7 +69,8 @@
                     label="Midweek Meeting Day"
                     prepend-icon="mdi-calendar-week"
                     variant="outlined"
-                    :disabled="savingSettings"
+                    :disabled="savingSettings || !authStore.isAdmin"
+                    :readonly="!authStore.isAdmin"
                     class="mb-4"
                   />
 
@@ -78,7 +80,8 @@
                     color="primary"
                     hint="Used for S-140 OCLM schedule (துணை வகுப்பு / மெயின் ஹால்)"
                     persistent-hint
-                    :disabled="savingSettings"
+                    :disabled="savingSettings || !authStore.isAdmin"
+                    :readonly="!authStore.isAdmin"
                     class="mb-4"
                   />
                   
@@ -88,7 +91,8 @@
                     prepend-icon="mdi-clock-outline"
                     type="time"
                     variant="outlined"
-                    :disabled="savingSettings"
+                    :disabled="savingSettings || !authStore.isAdmin"
+                    :readonly="!authStore.isAdmin"
                     hint="Usually Thursday 6:30 PM"
                     persistent-hint
                     class="mb-4"
@@ -100,13 +104,15 @@
                     prepend-icon="mdi-clock-outline"
                     type="time"
                     variant="outlined"
-                    :disabled="savingSettings"
+                    :disabled="savingSettings || !authStore.isAdmin"
+                    :readonly="!authStore.isAdmin"
                     hint="Usually Sunday 10:30 AM"
                     persistent-hint
                     class="mb-4"
                   />
 
                   <v-btn
+                    v-if="authStore.isAdmin"
                     type="submit"
                     color="primary"
                     block
@@ -150,82 +156,96 @@
 
                 <v-form @submit.prevent="saveCongSettings">
                   <div class="text-subtitle-2 mb-2 text-indigo-darken-2">Elders Appointments</div>
-                  <v-select
-                    v-model="congSettings.coordinatorUid"
-                    :items="eldersList"
-                    item-title="displayName"
-                    item-value="uid"
-                    label="Coordinator"
-                    variant="outlined"
-                    density="comfortable"
-                    class="mb-4"
-                    @update:model-value="updateName('coordinator')"
-                  />
-                  
-                  <v-select
-                    v-model="congSettings.secretaryUid"
-                    :items="eldersList"
-                    item-title="displayName"
-                    item-value="uid"
-                    label="Secretary"
-                    variant="outlined"
-                    density="comfortable"
-                    class="mb-4"
-                    @update:model-value="updateName('secretary')"
-                  />
+                  <template v-if="authStore.isAdmin">
+                    <v-select
+                      v-model="congSettings.coordinatorUid"
+                      :items="eldersList"
+                      item-title="displayName"
+                      item-value="uid"
+                      label="Coordinator"
+                      variant="outlined"
+                      density="comfortable"
+                      class="mb-4"
+                      @update:model-value="updateName('coordinator')"
+                    />
+                    
+                    <v-select
+                      v-model="congSettings.secretaryUid"
+                      :items="eldersList"
+                      item-title="displayName"
+                      item-value="uid"
+                      label="Secretary"
+                      variant="outlined"
+                      density="comfortable"
+                      class="mb-4"
+                      @update:model-value="updateName('secretary')"
+                    />
 
-                  <v-select
-                    v-model="congSettings.serviceOverseerUid"
-                    :items="eldersList"
-                    item-title="displayName"
-                    item-value="uid"
-                    label="Service Overseer"
-                    variant="outlined"
-                    density="comfortable"
-                    class="mb-4"
-                    @update:model-value="updateName('serviceOverseer')"
-                  />
+                    <v-select
+                      v-model="congSettings.serviceOverseerUid"
+                      :items="eldersList"
+                      item-title="displayName"
+                      item-value="uid"
+                      label="Service Overseer"
+                      variant="outlined"
+                      density="comfortable"
+                      class="mb-4"
+                      @update:model-value="updateName('serviceOverseer')"
+                    />
+                  </template>
+                  <template v-else>
+                    <v-text-field :model-value="congSettings.coordinator || 'Not assigned'" label="Coordinator" variant="outlined" density="comfortable" readonly disabled class="mb-4" />
+                    <v-text-field :model-value="congSettings.secretary || 'Not assigned'" label="Secretary" variant="outlined" density="comfortable" readonly disabled class="mb-4" />
+                    <v-text-field :model-value="congSettings.serviceOverseer || 'Not assigned'" label="Service Overseer" variant="outlined" density="comfortable" readonly disabled class="mb-4" />
+                  </template>
 
                   <v-divider class="my-4"></v-divider>
                   <div class="text-subtitle-2 mb-2 text-indigo-darken-2">Servants Appointments</div>
 
-                  <v-select
-                    v-model="congSettings.accountsServantUid"
-                    :items="allQualifiedList"
-                    item-title="displayName"
-                    item-value="uid"
-                    label="Accounts Servant"
-                    variant="outlined"
-                    density="comfortable"
-                    class="mb-4"
-                    @update:model-value="updateName('accountsServant')"
-                  />
+                  <template v-if="authStore.isAdmin">
+                    <v-select
+                      v-model="congSettings.accountsServantUid"
+                      :items="allQualifiedList"
+                      item-title="displayName"
+                      item-value="uid"
+                      label="Accounts Servant"
+                      variant="outlined"
+                      density="comfortable"
+                      class="mb-4"
+                      @update:model-value="updateName('accountsServant')"
+                    />
 
-                  <v-select
-                    v-model="congSettings.territoryServantUid"
-                    :items="allQualifiedList"
-                    item-title="displayName"
-                    item-value="uid"
-                    label="Territory Servant"
-                    variant="outlined"
-                    density="comfortable"
-                    clearable
-                    class="mb-4"
-                    @update:model-value="updateName('territoryServant')"
-                  />
+                    <v-select
+                      v-model="congSettings.territoryServantUid"
+                      :items="allQualifiedList"
+                      item-title="displayName"
+                      item-value="uid"
+                      label="Territory Servant"
+                      variant="outlined"
+                      density="comfortable"
+                      clearable
+                      class="mb-4"
+                      @update:model-value="updateName('territoryServant')"
+                    />
 
-                  <v-select
-                    v-model="congSettings.territoryAssistantUid"
-                    :items="allQualifiedList"
-                    item-title="displayName"
-                    item-value="uid"
-                    label="Territory Assistant"
-                    variant="outlined"
-                    density="comfortable"
-                    clearable
-                    class="mb-4"
-                    @update:model-value="updateName('territoryAssistant')"
-                  />
+                    <v-select
+                      v-model="congSettings.territoryAssistantUid"
+                      :items="allQualifiedList"
+                      item-title="displayName"
+                      item-value="uid"
+                      label="Territory Assistant"
+                      variant="outlined"
+                      density="comfortable"
+                      clearable
+                      class="mb-4"
+                      @update:model-value="updateName('territoryAssistant')"
+                    />
+                  </template>
+                  <template v-else>
+                    <v-text-field :model-value="congSettings.accountsServant || 'Not assigned'" label="Accounts Servant" variant="outlined" density="comfortable" readonly disabled class="mb-4" />
+                    <v-text-field :model-value="congSettings.territoryServant || 'Not assigned'" label="Territory Servant" variant="outlined" density="comfortable" readonly disabled class="mb-4" />
+                    <v-text-field :model-value="congSettings.territoryAssistant || 'Not assigned'" label="Territory Assistant" variant="outlined" density="comfortable" readonly disabled class="mb-4" />
+                  </template>
 
                   <v-divider class="my-4"></v-divider>
                   <div class="text-subtitle-2 mb-2 text-indigo-darken-2">Attendants</div>
@@ -240,14 +260,17 @@
                     density="comfortable"
                     multiple
                     chips
-                    closable-chips
-                    clearable
+                    :closable-chips="authStore.isAdmin"
+                    :clearable="authStore.isAdmin"
+                    :disabled="!authStore.isAdmin"
+                    :readonly="!authStore.isAdmin"
                     class="mb-4"
                     hint="Filter active brothers only"
                     persistent-hint
                   />
 
                   <v-btn
+                    v-if="authStore.isAdmin"
                     type="submit"
                     color="indigo"
                     block
@@ -1188,8 +1211,24 @@
               </template>
             </v-autocomplete>
             <v-text-field v-model="userForm.email" label="Email (Google Account)" variant="outlined" type="email" :rules="[v => !!v || 'Email is required']" :disabled="isEditingUser" class="mb-4" />
-            <v-select v-model="userForm.role" :items="appRoles" label="Access Level" variant="outlined" class="mb-4" />
-            <v-select v-model="userForm.spiritualRole" :items="spiritualRoles" label="Spiritual Role" variant="outlined" class="mb-4" />
+            <v-select
+              v-model="userForm.spiritualRole"
+              :items="spiritualRoles"
+              label="Spiritual Role"
+              variant="outlined"
+              class="mb-4"
+              @update:model-value="(val) => { if (val === 'Circuit Overseer') userForm.role = 'viewer' }"
+            />
+            <v-select
+              v-model="userForm.role"
+              :items="appRoles"
+              label="Access Level"
+              variant="outlined"
+              :disabled="userForm.spiritualRole === 'Circuit Overseer'"
+              :hint="userForm.spiritualRole === 'Circuit Overseer' ? 'Circuit Overseer is strictly restricted to Viewer access (max 10 days)' : ''"
+              :persistent-hint="userForm.spiritualRole === 'Circuit Overseer'"
+              class="mb-4"
+            />
             <v-select v-model="userForm.groupId" :items="groups" item-title="name" item-value="id" label="Assigned Group" variant="outlined" clearable hint="Restricts MS/Publishers to only see reports and records for their group" persistent-hint />
           </v-form>
         </v-card-text>
@@ -1334,7 +1373,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useTheme } from 'vuetify'
-import { collection, getDocs, doc, getDoc, setDoc, deleteDoc, serverTimestamp, query, where } from 'firebase/firestore'
+import { collection, getDocs, doc, getDoc, setDoc, deleteDoc, serverTimestamp, Timestamp, query, where } from 'firebase/firestore'
 import { db } from '@/config/firebase'
 import { useAuthStore } from '@/stores/auth'
 
@@ -1377,6 +1416,7 @@ const loadSettings = async () => {
 }
 
 const saveSettings = async () => {
+  if (!authStore.isAdmin) return
   savingSettings.value = true
   settingsSuccessMsg.value = null
   try {
@@ -1448,6 +1488,7 @@ const loadCongSettings = async () => {
 }
 
 const saveCongSettings = async () => {
+  if (!authStore.isAdmin) return
   savingCong.value = true
   congSuccessMsg.value = null
   try {
@@ -1499,7 +1540,7 @@ const appRoles = [
   { title: 'Editor (Standard)', value: 'editor' },
   { title: 'Viewer (Read Only)', value: 'viewer' }
 ]
-const spiritualRoles = ['Elder', 'Ministerial Servant', 'Publisher']
+const spiritualRoles = ['Elder', 'Ministerial Servant', 'Publisher', 'Circuit Overseer']
 const userHeaders = [
   { title: 'User', key: 'displayName', align: 'start' },
   { title: 'Publisher', key: 'publisherName' },
@@ -1667,11 +1708,27 @@ const saveUser = async () => {
       }
     }
 
+    const isCO = userForm.value.spiritualRole === 'Circuit Overseer'
+    const maxExpiresMs = Date.now() + 10 * 24 * 60 * 60 * 1000
+    let coExpiresAt = null
+    if (isCO) {
+      const existingExp = userForm.value.accessExpiresAt
+      const existingMs = existingExp?.toMillis
+        ? existingExp.toMillis()
+        : (existingExp ? new Date(existingExp).getTime() : null)
+      const effectiveMs = (existingMs && !isNaN(existingMs) && existingMs > Date.now() && existingMs <= maxExpiresMs)
+        ? existingMs
+        : maxExpiresMs
+      coExpiresAt = Timestamp.fromDate(new Date(effectiveMs))
+    }
+
     const userData = { 
       ...userForm.value, 
+      role: isCO ? 'viewer' : userForm.value.role,
       email: emailLower,
       publisherName: pubName,
-      isHostAdmin: userForm.value.publisherId === 'host_admin'
+      isHostAdmin: userForm.value.publisherId === 'host_admin',
+      accessExpiresAt: coExpiresAt
     }
     const oldUserData = isEditingUser.value ? users.value.find(u => u.id === userForm.value.id) : null
     delete userData.id
@@ -1703,7 +1760,12 @@ const deleteSelectedUsers = async () => {
 }
 
 const getRoleColor = (r) => r === 'admin' ? 'deep-purple' : (r === 'editor' ? 'info' : 'grey')
-const getSpiritualRoleColor = (r) => r === 'Elder' ? 'purple-darken-1' : (r === 'Ministerial Servant' ? 'blue-darken-1' : 'grey')
+const getSpiritualRoleColor = (r) => {
+  if (r === 'Elder') return 'purple-darken-1'
+  if (r === 'Ministerial Servant') return 'blue-darken-1'
+  if (r === 'Circuit Overseer') return 'teal-darken-1'
+  return 'grey'
+}
 
 // --- ACTIVITY LOGS LOGIC ---
 const logs = ref([])
@@ -1854,9 +1916,10 @@ const cleanupOldLogs = async () => {
 }
 
 const getActionColor = (action) => {
-  if (action.includes('Created') || action.includes('Added')) return 'success'
+  if (action.includes('Created') || action.includes('Added') || action.includes('Approved')) return 'success'
+  if (action.includes('Requested')) return 'teal'
   if (action.includes('Updated')) return 'info'
-  if (action.includes('Deleted')) return 'error'
+  if (action.includes('Deleted') || action.includes('Rejected')) return 'error'
   if (action.includes('Closed')) return 'warning'
   return 'primary'
 }
@@ -2025,9 +2088,11 @@ const openedHelpPanels = ref(['congregation-guide', 'users-guide', 'logs-guide',
 onMounted(async () => {
   loadSettings()
   loadCongSettings()
-  loadUsers()
-  loadLogs()
-  cleanupOldLogs()
+  if (authStore.isAdmin) {
+    loadUsers()
+    loadLogs()
+    cleanupOldLogs()
+  }
   const remoteTheme = await fetchRemoteTheme(vuetifyTheme)
   if (remoteTheme) {
     themeConfig.value = remoteTheme

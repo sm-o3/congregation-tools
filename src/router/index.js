@@ -25,7 +25,7 @@ const routes = [
         path: '/admin/settings',
         name: 'Settings',
         component: () => import('@/views/admin/Settings.vue'),
-        meta: { requiresAuth: true, requiresAdmin: true }
+        meta: { requiresAuth: true, rbacCheck: 'canViewSettings' }
     },
     // Congregation routes (formerly Database)
     {
