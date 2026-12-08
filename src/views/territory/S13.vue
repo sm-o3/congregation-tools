@@ -35,7 +35,7 @@
       </v-tab>
     </v-tabs>
 
-    <v-window v-model="activeTab">
+    <v-window v-model="activeTab" :touch="false">
       <!-- ========================================== -->
       <!-- TAB 1: ASSIGNED LIST                       -->
       <!-- ========================================== -->

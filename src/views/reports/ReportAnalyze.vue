@@ -37,7 +37,7 @@
       </v-tab>
     </v-tabs>
 
-    <v-window v-model="activeTab">
+    <v-window v-model="activeTab" :touch="false">
       <!-- TAB 1: RP Reports Analysis -->
       <v-window-item value="rp-analysis">
         <!-- Mid-year Review Banner -->

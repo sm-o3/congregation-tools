@@ -505,6 +505,94 @@
       </v-card>
     </v-dialog>
 
+    <!-- Bulk Territory Image Import Dialog (matched from Excel 'territory-file' column) -->
+    <v-dialog v-model="showBulkImageDialog" max-width="680px" scrollable persistent>
+      <v-card class="rounded-xl overflow-hidden">
+        <v-card-title class="bg-primary text-white pa-4 d-flex align-center">
+          <v-icon class="mr-2">mdi-image-multiple</v-icon>
+          <span>Bulk Import Territory Images</span>
+          <v-spacer />
+          <v-btn icon="mdi-close" variant="text" size="small" color="white" @click="showBulkImageDialog = false" />
+        </v-card-title>
+
+        <v-card-text class="pa-4" style="max-height: 70vh; overflow-y: auto;">
+          <p class="text-body-2 text-medium-emphasis mb-3">
+            Select the local image files or folder matching the <strong>territory-file</strong> column from your Excel sheet.
+          </p>
+
+          <div class="d-flex ga-2 flex-wrap mb-4">
+            <input
+              ref="bulkImagesInput"
+              type="file"
+              multiple
+              accept="image/*"
+              style="display: none"
+              @change="handleBulkImageFiles"
+            />
+            <input
+              ref="bulkFolderInput"
+              type="file"
+              webkitdirectory
+              multiple
+              accept="image/*"
+              style="display: none"
+              @change="handleBulkImageFiles"
+            />
+            <v-btn
+              color="primary"
+              variant="flat"
+              prepend-icon="mdi-file-image-plus"
+              :loading="uploadingBulkImages"
+              @click="bulkImagesInput?.click()"
+            >
+              Select Image Files
+            </v-btn>
+            <v-btn
+              color="secondary"
+              variant="tonal"
+              prepend-icon="mdi-folder-image"
+              :loading="uploadingBulkImages"
+              @click="bulkFolderInput?.click()"
+            >
+              Select Folder
+            </v-btn>
+          </div>
+
+          <v-table density="compact" class="border rounded-lg">
+            <thead>
+              <tr>
+                <th>Terr.No</th>
+                <th>Name</th>
+                <th>territory-file</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in pendingImageMatches" :key="item.terrId">
+                <td class="font-weight-bold">#{{ item.terrNo }}</td>
+                <td>{{ item.terrName }}</td>
+                <td class="text-caption">{{ item.expectedFile }}</td>
+                <td>
+                  <v-chip
+                    size="x-small"
+                    :color="item.matched ? 'success' : 'warning'"
+                    variant="tonal"
+                  >
+                    {{ item.matched ? 'Uploaded' : 'Waiting' }}
+                  </v-chip>
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+        </v-card-text>
+
+        <v-card-actions class="pa-4 pt-0">
+          <v-spacer />
+          <v-btn variant="text" @click="showBulkImageDialog = false">Done</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- Snackbar for notifications -->
     <v-snackbar v-model="snackbar" :color="snackbarColor" timeout="4500" location="bottom end">
       {{ snackbarText }}
@@ -732,7 +820,8 @@ function exportTerritoryTemplate() {
     'Do Not Call',
     'Remarks',
     'Last Completed',
-    'Status'
+    'Status',
+    'territory-file'
   ]
 
   let rowsToExport = []
@@ -745,7 +834,8 @@ function exportTerritoryTemplate() {
       'Do Not Call': t.doNotCall || '',
       'Remarks': t.remarks || '',
       'Last Completed': t.lastCompleted || '',
-      'Status': t.status || 'Available'
+      'Status': t.status || 'Available',
+      'territory-file': t.territoryFile || ''
     }))
   } else {
     rowsToExport = [
@@ -757,7 +847,8 @@ function exportTerritoryTemplate() {
         'Do Not Call': 'Door 12B, Flat 301',
         'Remarks': 'Best to preach on weekend mornings',
         'Last Completed': '2025-11-20',
-        'Status': 'Available'
+        'Status': 'Available',
+        'territory-file': 'territory-1.jpg'
       }
     ]
   }
@@ -771,7 +862,8 @@ function exportTerritoryTemplate() {
     { wch: 30 },
     { wch: 30 },
     { wch: 16 },
-    { wch: 14 }
+    { wch: 14 },
+    { wch: 24 }
   ]
 
   const wb = XLSX.utils.book_new()
@@ -784,6 +876,18 @@ function triggerTerritoryImport() {
   if (territoryImportInput.value) {
     territoryImportInput.value.click()
   }
+}
+
+const showBulkImageDialog = ref(false)
+const uploadingBulkImages = ref(false)
+const pendingImageMatches = ref([])
+const bulkImagesInput = ref(null)
+const bulkFolderInput = ref(null)
+
+const extractFileBasename = (filePath) => {
+  if (!filePath) return ''
+  const parts = String(filePath).trim().split(/[/\\]/)
+  return parts[parts.length - 1].trim().toLowerCase()
 }
 
 async function handleTerritoryImport(e) {
@@ -806,6 +910,7 @@ async function handleTerritoryImport(e) {
 
     let addedCount = 0
     let updatedCount = 0
+    const imageQueue = []
 
     for (const row of jsonData) {
       const rawNo = row['Terr.No'] ?? row['TerrNo'] ?? row['Territory No'] ?? row['Number'] ?? row['number']
@@ -819,6 +924,9 @@ async function handleTerritoryImport(e) {
       const remarks = String(row['Remarks'] || row['remarks'] || row['Comments'] || '').trim()
       const lastCompleted = String(row['Last Completed'] || row['lastCompleted'] || '').trim()
       const status = String(row['Status'] || row['status'] || 'Available').trim()
+      const territoryFile = String(
+        row['territory-file'] ?? row['Territory-File'] ?? row['Territory File'] ?? row['territory_file'] ?? row['File'] ?? ''
+      ).trim()
 
       let groupId = null
       if (groupName) {
@@ -829,6 +937,7 @@ async function handleTerritoryImport(e) {
       }
 
       const existingTerr = territories.value.find(t => String(t.number).trim() === terrNo)
+      let targetTerrId = null
 
       if (existingTerr) {
         const updateData = {
@@ -842,9 +951,11 @@ async function handleTerritoryImport(e) {
         if (groupName) updateData.groupName = groupName
         if (lastCompleted) updateData.lastCompleted = lastCompleted
         if (status) updateData.status = status
+        if (territoryFile) updateData.territoryFile = territoryFile
 
         await updateDoc(doc(db, 'territories', existingTerr.id), updateData)
         Object.assign(existingTerr, updateData)
+        targetTerrId = existingTerr.id
         updatedCount++
       } else {
         const newTerr = {
@@ -857,13 +968,26 @@ async function handleTerritoryImport(e) {
           remarks: remarks,
           lastCompleted: lastCompleted,
           status: status || 'Available',
+          territoryFile: territoryFile,
           imageUrl: '',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         }
         const docRef = await addDoc(collection(db, 'territories'), newTerr)
         territories.value.push({ id: docRef.id, saving: false, uploading: false, ...newTerr })
+        targetTerrId = docRef.id
         addedCount++
+      }
+
+      if (territoryFile && targetTerrId) {
+        imageQueue.push({
+          terrId: targetTerrId,
+          terrNo,
+          terrName,
+          expectedFile: territoryFile,
+          expectedBaseName: extractFileBasename(territoryFile),
+          matched: false
+        })
       }
     }
 
@@ -872,6 +996,11 @@ async function handleTerritoryImport(e) {
     snackbarText.value = `Territory import completed: ${addedCount} added, ${updatedCount} updated.`
     snackbarColor.value = 'success'
     snackbar.value = true
+
+    if (imageQueue.length > 0) {
+      pendingImageMatches.value = imageQueue
+      showBulkImageDialog.value = true
+    }
   } catch (err) {
     console.error('Error importing territory template:', err)
     snackbarText.value = 'Failed to import territory template: ' + err.message
@@ -879,6 +1008,50 @@ async function handleTerritoryImport(e) {
     snackbar.value = true
   } finally {
     importingTerritories.value = false
+    e.target.value = ''
+  }
+}
+
+async function handleBulkImageFiles(e) {
+  const files = Array.from(e.target.files || [])
+  if (files.length === 0) return
+
+  uploadingBulkImages.value = true
+  let matchedCount = 0
+  try {
+    for (const item of pendingImageMatches.value) {
+      if (item.matched) continue
+      const expectedNormalized = item.expectedFile.replace(/\\/g, '/').toLowerCase()
+      const file = files.find((f) => {
+        const rel = (f.webkitRelativePath || '').replace(/\\/g, '/').toLowerCase()
+        const name = (f.name || '').toLowerCase()
+        return name === item.expectedBaseName || (rel && expectedNormalized.endsWith(rel))
+      })
+      if (!file) continue
+
+      const base64Data = await compressImageToDataUrl(file, 1600, 1600, 0.82)
+      await updateDoc(doc(db, 'territories', item.terrId), {
+        imageUrl: base64Data,
+        updatedAt: serverTimestamp()
+      })
+      const localTerr = territories.value.find(t => t.id === item.terrId)
+      if (localTerr) localTerr.imageUrl = base64Data
+      item.matched = true
+      matchedCount++
+    }
+
+    snackbarText.value = matchedCount > 0
+      ? `Uploaded ${matchedCount} territory map image(s).`
+      : 'No matching image files found for the listed territory-file names.'
+    snackbarColor.value = matchedCount > 0 ? 'success' : 'warning'
+    snackbar.value = true
+  } catch (err) {
+    console.error('Error uploading bulk territory images:', err)
+    snackbarText.value = 'Failed during bulk image upload.'
+    snackbarColor.value = 'error'
+    snackbar.value = true
+  } finally {
+    uploadingBulkImages.value = false
     e.target.value = ''
   }
 }

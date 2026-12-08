@@ -14,7 +14,7 @@
       <v-tab v-if="!hideWorkbooks" value="workbooks">Workbooks</v-tab>
     </v-tabs>
 
-    <v-window v-model="activeTab">
+    <v-window v-model="activeTab" :touch="false">
       <!-- Tab 1: Overview Analytics -->
       <v-window-item v-if="!isEditorPublisher" value="overview">
         <OCLMOverview ref="overviewRef" />

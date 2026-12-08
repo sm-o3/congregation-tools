@@ -261,7 +261,7 @@
             </v-tabs>
 
             <v-card-text class="pa-3 flex-grow-1 d-flex flex-column">
-              <v-window v-model="serviceYearTab" class="h-100">
+              <v-window v-model="serviceYearTab" :touch="false" class="h-100">
                 <!-- Tab A: Each territory how many times completed, sorted Large to Small -->
                 <v-window-item value="completionCount" class="h-100">
                   <v-text-field

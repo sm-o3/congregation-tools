@@ -12,7 +12,7 @@
       <v-tab value="publishers">Select Publishers</v-tab>
     </v-tabs>
 
-    <v-window v-model="activeTab">
+    <v-window v-model="activeTab" :touch="false">
       <v-window-item value="schedule">
         <CleaningSchedule @refresh="loadData" :schedule-data="schedule" />
       </v-window-item>

@@ -411,6 +411,8 @@ import {
   updateDoc, 
   deleteDoc, 
   doc,
+  arrayUnion,
+  arrayRemove,
   serverTimestamp 
 } from 'firebase/firestore'
 import { db } from '@/config/firebase'
@@ -809,23 +811,46 @@ const closeDialog = () => {
   exactBaptismAgeDisplay.value = null
 }
 
+const syncPublisherGroupMembership = async (pubId, targetGroupId) => {
+  if (!pubId) return
+  const updates = []
+  groups.value.forEach((g) => {
+    const members = Array.isArray(g.members) ? g.members : []
+    if (g.id === targetGroupId) {
+      if (!members.includes(pubId)) {
+        updates.push(updateDoc(doc(db, 'groups', g.id), { members: arrayUnion(pubId) }))
+      }
+    } else if (members.includes(pubId)) {
+      updates.push(updateDoc(doc(db, 'groups', g.id), { members: arrayRemove(pubId) }))
+    }
+  })
+  if (updates.length > 0) {
+    await Promise.all(updates)
+    await loadGroups()
+  }
+}
+
 const savePublisher = async () => {
   try {
+    let savedPubId = null
     if (editMode.value) {
       const { id, groupName, ...data } = editedItem.value
+      savedPubId = id
       await updateDoc(doc(db, 'publishers', id), {
         ...data,
         updatedAt: serverTimestamp()
       })
     } else {
       const { groupName, ...data } = editedItem.value
-      await addDoc(collection(db, 'publishers'), {
+      const docRef = await addDoc(collection(db, 'publishers'), {
         ...data,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       })
+      savedPubId = docRef.id
     }
-    
+
+    await syncPublisherGroupMembership(savedPubId, editedItem.value.groupId || '')
     await loadPublishers()
     closeDialog()
   } catch (error) {
@@ -837,6 +862,7 @@ const deletePublisher = async (item) => {
   if (!authStore.canDelete) return
   if (confirm('Are you sure you want to delete this publisher?')) {
     try {
+      await syncPublisherGroupMembership(item.id, null)
       await deleteDoc(doc(db, 'publishers', item.id))
       await loadPublishers()
       closeDialog()
@@ -851,6 +877,7 @@ const deleteSelected = async () => {
   if (confirm(`Delete ${selected.value.length} selected publishers?`)) {
     try {
       loading.value = true
+      await Promise.all(selected.value.map(id => syncPublisherGroupMembership(id, null)))
       const promises = selected.value.map(id => deleteDoc(doc(db, 'publishers', id)))
       await Promise.all(promises)
       selected.value = []

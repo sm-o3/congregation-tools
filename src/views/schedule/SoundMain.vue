@@ -15,7 +15,7 @@
       <v-tab value="publishers">Select Publishers</v-tab>
     </v-tabs>
 
-    <v-window v-model="tab">
+    <v-window v-model="tab" :touch="false">
       <v-window-item value="schedule">
         <SoundSchedule 
           :scheduleData="generatedSchedule"

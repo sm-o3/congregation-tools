@@ -18,7 +18,7 @@
       <v-tab value="help" prepend-icon="mdi-help-circle-outline">Help</v-tab>
     </v-tabs>
 
-    <v-window v-model="activeTab">
+    <v-window v-model="activeTab" :touch="false">
       <!-- CONGREGATION SETTINGS TAB -->
       <v-window-item value="congregation">
         <v-row>

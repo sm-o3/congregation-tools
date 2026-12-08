@@ -13,7 +13,7 @@
       <v-tab v-if="!hideOverviewAndS99" value="master">S-99</v-tab>
     </v-tabs>
 
-    <v-window v-model="activeTab">
+    <v-window v-model="activeTab" :touch="false">
       <v-window-item v-if="!hideOverviewAndS99" value="overview">
         <PublicTalksOverview />
       </v-window-item>
