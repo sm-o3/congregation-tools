@@ -509,15 +509,39 @@ const filteredReports = computed(() => {
 
   // Publisher eligibility status filter (from Congregation Stats clicks)
   const statusFilter = route.query.status
+  const activeMonthIndex = selectedMonth.value ? months.indexOf(selectedMonth.value) : new Date().getMonth()
+  const activeYearVal = selectedYear.value || new Date().getFullYear()
+  const targetVal = activeYearVal * 12 + activeMonthIndex
+  const recentActivePublisherIds = new Set(
+    reports.value
+      .filter(r => {
+        const val = r.year * 12 + r.month
+        return val <= targetVal && val > (targetVal - 6) && (
+          r.sharedInMinistry === true ||
+          r.sharedInMinistry === 'YES' ||
+          r.sharedInMinistry === 'true' ||
+          (Number(r.hours) || 0) > 0
+        )
+      })
+      .map(r => r.publisherId)
+  )
+  const isEligible = (p) => {
+    if (!p || p.role === 'Removed' || p.role === 'Children') return false
+    if (p.role === 'Inactive Publisher') {
+      return recentActivePublisherIds.has(p.id)
+    }
+    return true
+  }
+
   if (statusFilter === 'active') {
     filtered = filtered.filter(r => {
       const publisher = publishers.value.find(p => p.id === r.publisherId)
-      return publisher && publisher.role !== 'Inactive Publisher' && publisher.role !== 'Removed' && publisher.role !== 'Children'
+      return isEligible(publisher)
     })
   } else if (statusFilter === 'inactive') {
     filtered = filtered.filter(r => {
       const publisher = publishers.value.find(p => p.id === r.publisherId)
-      return !publisher || publisher.role === 'Inactive Publisher' || publisher.role === 'Removed' || publisher.role === 'Children'
+      return !isEligible(publisher)
     })
   }
 
@@ -526,7 +550,6 @@ const filteredReports = computed(() => {
     const monthIndex = months.indexOf(selectedMonth.value)
     const reportedPublisherIds = new Set(filtered.map(r => r.publisherId))
 
-    const isEligible = (p) => p.role !== 'Inactive Publisher' && p.role !== 'Removed' && p.role !== 'Children'
     const getPioneerLabel = (pioneerType) => {
       if (pioneerType === 'RP') return 'Regular Pioneer'
       if (pioneerType === 'SP') return 'Special Pioneer'

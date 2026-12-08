@@ -598,8 +598,25 @@ const navigateToReports = (filterKeyOrObject, filterValue) => {
   })
 }
 
+const recentActivePublisherIds = computed(() => {
+  return new Set(
+    allRecentReports.value
+      .filter(r =>
+        r.sharedInMinistry === true ||
+        r.sharedInMinistry === 'YES' ||
+        r.sharedInMinistry === 'true' ||
+        (Number(r.hours) || 0) > 0
+      )
+      .map(r => r.publisherId)
+  )
+})
+
 const isEligiblePublisher = (p) => {
-  return p.role !== 'Inactive Publisher' && p.role !== 'Removed' && p.role !== 'Children'
+  if (!p || p.role === 'Removed' || p.role === 'Children') return false
+  if (p.role === 'Inactive Publisher') {
+    return recentActivePublisherIds.value.has(p.id)
+  }
+  return true
 }
 
 const getPublisherGroup = (pub) => {
