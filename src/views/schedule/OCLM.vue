@@ -23,41 +23,38 @@
       <!-- Tab 2: Schedule (Single Week S-140 View) -->
       <v-window-item value="schedule">
         <v-card class="mb-4 rounded-xl border-thin" elevation="1">
-          <v-card-text class="pa-3 pa-sm-4">
-            <!-- Centered Pill Navigation: Previous | Current Week | Next -->
-            <div class="d-flex justify-center mb-3">
-              <div class="week-nav-pill">
-                <button
-                  type="button"
-                  class="week-nav-btn week-nav-side"
-                  title="Previous Week"
-                  @click="shiftScheduleWeek(-7)"
-                >
-                  <v-icon size="20">mdi-chevron-double-left</v-icon>
-                </button>
-                <button
-                  type="button"
-                  class="week-nav-btn week-nav-center"
-                  :class="{ 'is-current': isScheduleCurrentWeek }"
-                  @click="goToCurrentScheduleWeek"
-                >
-                  இந்த வாரம்
-                </button>
-                <button
-                  type="button"
-                  class="week-nav-btn week-nav-side"
-                  title="Next Week"
-                  @click="shiftScheduleWeek(7)"
-                >
-                  <v-icon size="20">mdi-chevron-double-right</v-icon>
-                </button>
-              </div>
+          <v-card-text class="pa-3 pa-sm-4 d-flex align-center justify-space-between flex-wrap ga-3">
+            <!-- Left: << Date Range >> -->
+            <div class="d-flex align-center ga-1">
+              <v-btn
+                icon="mdi-chevron-double-left"
+                variant="tonal"
+                size="small"
+                color="primary"
+                title="Previous Week"
+                @click="shiftScheduleWeek(-7)"
+              />
+              <v-btn
+                variant="text"
+                color="primary"
+                class="font-weight-bold text-body-1 px-3 text-none"
+                :title="isScheduleCurrentWeek ? 'Current Week' : 'Click to jump to Current Week'"
+                @click="goToCurrentScheduleWeek"
+              >
+                {{ scheduleWeekDateLabel }}
+              </v-btn>
+              <v-btn
+                icon="mdi-chevron-double-right"
+                variant="tonal"
+                size="small"
+                color="primary"
+                title="Next Week"
+                @click="shiftScheduleWeek(7)"
+              />
             </div>
 
-            <div class="d-flex align-center justify-center ga-2 flex-wrap">
-              <v-chip color="primary" variant="tonal" size="small" class="font-weight-bold">
-                {{ scheduleWeekInfo.label }} ({{ scheduleWeekInfo.year }})
-              </v-chip>
+            <!-- Right: Status & Export -->
+            <div class="d-flex align-center ga-2 flex-wrap">
               <v-chip
                 v-if="currentScheduleAssignments"
                 color="success"
@@ -75,8 +72,15 @@
               >
                 Not Scheduled Yet
               </v-chip>
-              <v-btn icon variant="text" size="small" @click="printSchedule" title="Print">
-                <v-icon>mdi-printer</v-icon>
+              <v-btn
+                color="success"
+                variant="tonal"
+                prepend-icon="mdi-export"
+                :loading="exportingDocx"
+                :disabled="!currentScheduleWorkbook"
+                @click="exportIssueS140"
+              >
+                Export
               </v-btn>
             </div>
           </v-card-text>
@@ -282,6 +286,7 @@ import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firesto
 import { db } from '@/config/firebase'
 import { useAuthStore } from '@/stores/auth'
 import { getMwbIndex, getMwbSchedule, getBimonthlyIssueMonth } from '@/utils/mwb'
+import { downloadS140Docx } from '@/utils/s140Docx'
 import S140WeekCard from '@/components/schedule/S140WeekCard.vue'
 import OCLMGenerator from '@/components/schedule/OCLMGenerator.vue'
 import OCLMOverview from '@/components/schedule/OCLMOverview.vue'
@@ -317,6 +322,7 @@ const fileInput = ref(null)
 const workbookWeeksMap = ref({})
 const savedSchedulesMap = ref({})
 const loadingSchedule = ref(false)
+const exportingDocx = ref(false)
 const auxClassroomFallback = ref(false)
 const overviewRef = ref(null)
 let cachedIndex = null
@@ -689,6 +695,10 @@ const scheduleWeekInfo = computed(() => {
   }
 })
 
+const scheduleWeekDateLabel = computed(() => {
+  return `${scheduleWeekInfo.value.label}, ${scheduleWeekInfo.value.year}`
+})
+
 const isScheduleCurrentWeek = computed(() => {
   return scheduleWeekInfo.value.weekId === toLocalYmd(currentMonday)
 })
@@ -771,8 +781,32 @@ const handleScheduleGenerated = async (firstWeekId) => {
   activeTab.value = 'schedule'
 }
 
-const printSchedule = () => {
-  window.print()
+const exportIssueS140 = async () => {
+  exportingDocx.value = true
+  try {
+    const { year, month } = scheduleWeekInfo.value
+    const issue = await getMwbSchedule(year, month, 'TL', { forceRefresh: false })
+    const weeks = issue.weeks.map((wb, wIdx) => {
+      const weekId = parseTamilWeekStartKey(wb.week_title, issue.year, issue.issue_month) || `${issue.year}-${String(issue.issue_month).padStart(2, '0')}-w${wIdx + 1}`
+      return {
+        weekId,
+        workbook: wb,
+        timings: computeWeekTimings(wb),
+        assignments: savedSchedulesMap.value[weekId]?.assignments || null
+      }
+    })
+    await downloadS140Docx({
+      issueTitle: issue.title || `${issue.year}-${String(issue.issue_month).padStart(2, '0')}`,
+      congregationName: authStore.congregationName,
+      weeks,
+      useAuxiliaryClassroom: useAuxiliaryClassroom.value
+    })
+  } catch (err) {
+    console.error('Error exporting S-140 docx:', err)
+    alert('Failed to export S-140 document.')
+  } finally {
+    exportingDocx.value = false
+  }
 }
 
 watch(scheduleWeekInfo, () => {
@@ -802,48 +836,6 @@ onMounted(async () => {
   max-width: 600px;
 }
 
-.week-nav-pill {
-  display: inline-flex;
-  align-items: center;
-  background-color: #d7e0e6;
-  border-radius: 9999px;
-  padding: 2px;
-  gap: 2px;
-}
-
-.week-nav-btn {
-  border: none;
-  background: transparent;
-  color: #2f6f9f;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 36px;
-  border-radius: 9999px;
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.week-nav-side {
-  width: 48px;
-}
-
-.week-nav-center {
-  padding: 0 24px;
-  font-size: 0.95rem;
-  background-color: rgba(255, 255, 255, 0.55);
-  border: 2px solid #ffffff;
-}
-
-.week-nav-center.is-current {
-  background-color: rgba(255, 255, 255, 0.85);
-}
-
-.week-nav-btn:hover {
-  background-color: rgba(255, 255, 255, 0.95);
-}
-
 @media (max-width: 600px) {
   .oclm-tabs :deep(.v-slide-group__content) {
     flex-wrap: wrap;
@@ -855,12 +847,6 @@ onMounted(async () => {
     padding: 0 10px;
     font-size: 0.78rem;
     flex: 1 1 auto;
-  }
-}
-
-@media print {
-  .v-tabs, .v-btn, .week-nav-pill {
-    display: none !important;
   }
 }
 </style>
