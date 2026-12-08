@@ -557,6 +557,17 @@ const navigateToReports = (filterKeyOrObject, filterValue) => {
   })
 }
 
+const isEligiblePublisher = (p) => {
+  return p.role !== 'Inactive Publisher' && p.role !== 'Removed' && p.role !== 'Children'
+}
+
+const getPublisherGroup = (pub) => {
+  if (!pub) return null
+  return groups.value.find(g => g.id === pub.groupId) ||
+    groups.value.find(g => Array.isArray(g.members) && g.members.includes(pub.id)) ||
+    null
+}
+
 // Calculate statistics
 const stats = computed(() => {
   const totalReports = reports.value.length
@@ -577,21 +588,6 @@ const stats = computed(() => {
   
   // --- Not Yet Reported ---
   const reportedPublisherIds = reports.value.map(r => r.publisherId)
-  const targetEnd = new Date(selectedYear.value, selectedMonth.value + 1, 0, 23, 59, 59)
-
-  const isEligiblePublisher = (p) => {
-    if (p.role === 'Inactive Publisher' || p.role === 'Removed' || p.role === 'Children') {
-      return false
-    }
-    if (p.createdAt) {
-      const createdDate = p.createdAt.toDate ? p.createdAt.toDate() : new Date(p.createdAt)
-      if (!isNaN(createdDate.getTime()) && createdDate > targetEnd) {
-        return false
-      }
-    }
-    return true
-  }
-
   const eligiblePublishers = publishers.value.filter(isEligiblePublisher)
   const totalPublishers = eligiblePublishers.length
   const notYetReported = eligiblePublishers.filter(p => !reportedPublisherIds.includes(p.id)).length
@@ -643,21 +639,15 @@ const stats = computed(() => {
 // Compute missing publishers grouped by their field service group
 const missingPublishersByGroup = computed(() => {
   const reportedIds = reports.value.map(r => r.publisherId)
-  const targetEnd = new Date(selectedYear.value, selectedMonth.value + 1, 0, 23, 59, 59)
 
   const missing = publishers.value.filter(pub => {
-    if (pub.role === 'Inactive Publisher' || pub.role === 'Removed' || pub.role === 'Children') return false
-    if (pub.createdAt) {
-      const createdDate = pub.createdAt.toDate ? pub.createdAt.toDate() : new Date(pub.createdAt)
-      if (!isNaN(createdDate.getTime()) && createdDate > targetEnd) return false
-    }
-    return !reportedIds.includes(pub.id)
+    return isEligiblePublisher(pub) && !reportedIds.includes(pub.id)
   })
   
   const groupMap = {}
   
   missing.forEach(pub => {
-    const group = groups.value.find(g => g.id === pub.groupId)
+    const group = getPublisherGroup(pub)
     const groupName = group ? group.name : 'No Group'
     
     if (!groupMap[groupName]) {
@@ -740,7 +730,11 @@ const loadReports = async () => {
 
     if (authStore.isEditor) {
       if (authStore.userGroupId) {
-        publishers.value = publishers.value.filter(p => p.groupId === authStore.userGroupId)
+        const userGroup = groups.value.find(g => g.id === authStore.userGroupId)
+        publishers.value = publishers.value.filter(p =>
+          p.groupId === authStore.userGroupId ||
+          (Array.isArray(userGroup?.members) && userGroup.members.includes(p.id))
+        )
         const allowedPublisherIds = publishers.value.map(p => p.id)
         fetchedReports = fetchedReports.filter(r => allowedPublisherIds.includes(r.publisherId))
         recentReports = recentReports.filter(r => allowedPublisherIds.includes(r.publisherId))
