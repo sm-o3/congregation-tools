@@ -40,21 +40,163 @@
         >
           Continue with Google
         </v-btn>
+
+        <v-btn
+          block
+          size="large"
+          color="secondary"
+          variant="tonal"
+          class="mt-4 rounded-xl font-weight-medium"
+          prepend-icon="mdi-account-plus-outline"
+          @click="openRequestDialog"
+        >
+          Request Access
+        </v-btn>
         
         <div class="mt-8 text-caption text-medium-emphasis">
           Secure access restricted to authorized personnel.
         </div>
       </v-card-text>
     </v-card>
+
+    <!-- Access Request Modal -->
+    <v-dialog v-model="requestDialog" max-width="440" persistent>
+      <v-card class="rounded-xl overflow-hidden">
+        <v-card-title class="bg-primary text-white pa-4 d-flex align-center">
+          <v-icon class="mr-2">mdi-account-plus-outline</v-icon>
+          <span>Request Access</span>
+          <v-spacer />
+          <v-btn icon="mdi-close" variant="text" size="small" color="white" @click="closeRequestDialog" />
+        </v-card-title>
+
+        <v-card-text class="pa-5">
+          <p class="text-body-2 text-medium-emphasis mb-4">
+            Enter your name and Google email address to request access from the congregation administrator.
+          </p>
+
+          <v-alert
+            v-if="requestSuccess"
+            type="success"
+            variant="tonal"
+            class="mb-4 rounded-lg"
+          >
+            {{ requestSuccess }}
+          </v-alert>
+
+          <v-alert
+            v-if="requestError"
+            type="error"
+            variant="tonal"
+            class="mb-4 rounded-lg"
+            closable
+            @click:close="requestError = ''"
+          >
+            {{ requestError }}
+          </v-alert>
+
+          <v-form ref="requestFormRef" v-model="isRequestValid" @submit.prevent="submitAccessRequest">
+            <v-text-field
+              v-model="requestForm.name"
+              label="Name"
+              variant="outlined"
+              prepend-inner-icon="mdi-account-outline"
+              :rules="[v => !!(v && v.trim()) || 'Name is required']"
+              class="mb-3"
+              :disabled="!!requestSuccess"
+            />
+            <v-text-field
+              v-model="requestForm.email"
+              label="Email ID"
+              type="email"
+              variant="outlined"
+              prepend-inner-icon="mdi-email-outline"
+              :rules="emailRules"
+              :disabled="!!requestSuccess"
+            />
+          </v-form>
+        </v-card-text>
+
+        <v-card-actions class="pa-4 pt-0">
+          <v-spacer />
+          <v-btn variant="text" @click="closeRequestDialog">
+            {{ requestSuccess ? 'Close' : 'Cancel' }}
+          </v-btn>
+          <v-btn
+            v-if="!requestSuccess"
+            color="primary"
+            variant="flat"
+            :loading="submittingRequest"
+            :disabled="!isRequestValid"
+            @click="submitAccessRequest"
+          >
+            Submit
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
 <script setup>
+import { ref } from 'vue'
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
+import { db } from '@/config/firebase'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
 
 const authStore = useAuthStore()
 const router = useRouter()
+
+const requestDialog = ref(false)
+const requestFormRef = ref(null)
+const isRequestValid = ref(false)
+const submittingRequest = ref(false)
+const requestSuccess = ref('')
+const requestError = ref('')
+const requestForm = ref({
+  name: '',
+  email: ''
+})
+
+const emailRules = [
+  v => !!(v && v.trim()) || 'Email ID is required',
+  v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((v || '').trim()) || 'Enter a valid Email ID'
+]
+
+const openRequestDialog = () => {
+  requestForm.value = { name: '', email: '' }
+  requestSuccess.value = ''
+  requestError.value = ''
+  requestDialog.value = true
+}
+
+const closeRequestDialog = () => {
+  requestDialog.value = false
+}
+
+const submitAccessRequest = async () => {
+  if (requestFormRef.value) {
+    const { valid } = await requestFormRef.value.validate()
+    if (!valid) return
+  }
+
+  submittingRequest.value = true
+  requestError.value = ''
+  try {
+    await addDoc(collection(db, 'accessRequests'), {
+      name: requestForm.value.name.trim(),
+      email: requestForm.value.email.trim().toLowerCase(),
+      status: 'pending',
+      createdAt: serverTimestamp()
+    })
+    requestSuccess.value = 'Access request submitted! An administrator will review your request.'
+  } catch (err) {
+    console.error('Error submitting access request:', err)
+    requestError.value = 'Failed to submit access request. Please try again.'
+  } finally {
+    submittingRequest.value = false
+  }
+}
 
 const handleSignIn = async () => {
   const success = await authStore.signInWithGoogle()

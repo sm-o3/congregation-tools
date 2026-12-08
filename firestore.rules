@@ -117,5 +117,35 @@ service cloud.firestore {
       allow read: if true;
       allow create, update, delete: if isAdmin();
     }
+
+    // ===============================================================
+    // Assumed Data Model: accessRequests/{requestId}
+    // Fields:
+    //   - name: string (required, 1..100 chars)
+    //   - email: string (required, 1..254 chars, valid email format)
+    //   - status: string (required, 'pending' on create, 1..50 chars on update)
+    //   - createdAt: timestamp (required, immutable, must equal request.time on create)
+    // ===============================================================
+    function isValidAccessRequest(data) {
+      return data.keys().hasAll(['name', 'email', 'status', 'createdAt']) &&
+             data.keys().hasOnly(['name', 'email', 'status', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.email is string && data.email.size() > 0 && data.email.size() <= 254 &&
+             data.email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") &&
+             data.status is string && data.status.size() > 0 && data.status.size() <= 50 &&
+             data.createdAt is timestamp;
+    }
+
+    // Access Requests collection
+    match /accessRequests/{requestId} {
+      allow read: if isAdmin();
+      allow create: if isValidAccessRequest(request.resource.data) &&
+                       request.resource.data.status == 'pending' &&
+                       request.resource.data.createdAt == request.time;
+      allow update: if isAdmin() &&
+                       isValidAccessRequest(request.resource.data) &&
+                       request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
   }
 }

@@ -349,8 +349,8 @@ const handleFileUpload = async (event) => {
 }
 
 watch(() => props.scheduleData, (val) => {
-  if (val && val.length > 0) talks.value = val
-}, { immediate: true })
+  if (val && val.length > 0) loadTalks()
+})
 
 onMounted(loadTalks)
 </script>
