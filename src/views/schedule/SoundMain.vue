@@ -11,8 +11,8 @@
 
     <v-tabs v-model="tab" color="primary" class="mb-6">
       <v-tab value="schedule">Schedule</v-tab>
-      <v-tab value="generator">Generator</v-tab>
-      <v-tab value="publishers">Select Publishers</v-tab>
+      <v-tab v-if="!authStore.isViewer" value="generator">Generator</v-tab>
+      <v-tab v-if="!authStore.isViewer" value="publishers">Select Publishers</v-tab>
     </v-tabs>
 
     <v-window v-model="tab" :touch="false">
@@ -24,7 +24,7 @@
         />
       </v-window-item>
 
-      <v-window-item value="generator">
+      <v-window-item v-if="!authStore.isViewer" value="generator">
         <SoundGenerator 
           :publishers="publishers"
           :midweek-day="midweekMeetingDay"
@@ -32,7 +32,7 @@
         />
       </v-window-item>
 
-      <v-window-item value="publishers">
+      <v-window-item v-if="!authStore.isViewer" value="publishers">
         <SoundPublishers 
           :publishers="publishers"
           @selections-updated="loadPublishers"
@@ -46,10 +46,12 @@
 import { ref, onMounted } from 'vue'
 import { collection, getDocs, doc, getDoc } from 'firebase/firestore'
 import { db } from '@/config/firebase'
+import { useAuthStore } from '@/stores/auth'
 import SoundSchedule from './SoundSchedule.vue'
 import SoundGenerator from './SoundGenerator.vue'
 import SoundPublishers from './SoundPublishers.vue'
 
+const authStore = useAuthStore()
 const tab = ref('schedule')
 const publishers = ref([])
 const generatedSchedule = ref([])

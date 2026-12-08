@@ -32,7 +32,7 @@
       <v-tab value="rp-analysis" prepend-icon="mdi-account-star">
         RP Reports Analysis
       </v-tab>
-      <v-tab value="s10-analysis" prepend-icon="mdi-file-chart-outline">
+      <v-tab v-if="!authStore.isViewer" value="s10-analysis" prepend-icon="mdi-file-chart-outline">
         Congregation Analysis (S-10)
       </v-tab>
     </v-tabs>
@@ -202,7 +202,7 @@
       </v-window-item>
 
       <!-- TAB 2: Congregation Analysis (S-10) -->
-      <v-window-item value="s10-analysis">
+      <v-window-item v-if="!authStore.isViewer" value="s10-analysis">
         <div v-if="loading" class="d-flex justify-center align-center py-16">
           <v-progress-circular indeterminate color="primary" size="64" width="6">
             <template v-slot:default>
@@ -542,8 +542,11 @@ const loadData = async () => {
 }
 
 const filteredPioneers = computed(() => {
-  // Filter for Regular Pioneers
-  const rps = publishers.value.filter(p => p.pioneerType === 'RP')
+  // Filter for Regular Pioneers (Viewer sees only their own RP record)
+  let rps = publishers.value.filter(p => p.pioneerType === 'RP')
+  if (authStore.isViewer) {
+    rps = rps.filter(p => authStore.userPublisherId && p.id === authStore.userPublisherId)
+  }
   
   return rps.map(p => {
     const groupName = groups.value.find(g => g.id === p.groupId)?.name || 'No Group'

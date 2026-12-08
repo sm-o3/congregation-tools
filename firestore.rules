@@ -22,9 +22,19 @@ service cloud.firestore {
       return isAuthenticated() && getUserRole() == 'editor';
     }
     
-    // Helper function to check if user has access (admin or editor)
+    // Helper function to check if user is viewer
+    function isViewer() {
+      return isAuthenticated() && getUserRole() == 'viewer';
+    }
+    
+    // Helper function to check if user has write-capable access (admin or editor)
     function hasAccess() {
       return isAdmin() || isEditor();
+    }
+    
+    // Helper function to check if user can read congregation data (admin, editor, or viewer)
+    function canReadData() {
+      return isAdmin() || isEditor() || isViewer();
     }
     
     // Users collection - authenticating users can read their own, admins can read/write all
@@ -38,7 +48,7 @@ service cloud.firestore {
     
     // Publishers collection
     match /publishers/{publisherId} {
-      allow read: if hasAccess();
+      allow read: if canReadData();
       allow create, update, delete: if isAdmin();
     }
     
@@ -50,13 +60,13 @@ service cloud.firestore {
     
     // Groups collection
     match /groups/{groupId} {
-      allow read: if hasAccess();
+      allow read: if canReadData();
       allow create, update, delete: if isAdmin();
     }
     
     // Reports collection
     match /reports/{reportId} {
-      allow read: if hasAccess();
+      allow read: if canReadData();
       allow create, update: if hasAccess(); // Both admin and editor can create/update reports (for deduplication)
       allow delete: if isAdmin();
     }
@@ -77,20 +87,20 @@ service cloud.firestore {
 
     // Month Status collection
     match /monthStatus/{statusId} {
-      allow read: if hasAccess();
+      allow read: if canReadData();
       allow create, update, delete: if isAdmin();
     }
     
     // Schedules collection
     match /schedules/{scheduleId} {
-      allow read: if hasAccess();
+      allow read: if canReadData();
       allow create, update: if hasAccess(); // Both admin and editor can manage schedules
       allow delete: if isAdmin();
     }
     
     // Public Talks collection
     match /publicTalks/{talkId} {
-      allow read: if hasAccess();
+      allow read: if canReadData();
       allow create, update: if hasAccess();
       allow delete: if isAdmin();
     }
@@ -103,13 +113,13 @@ service cloud.firestore {
     
     // Territories collection
     match /territories/{territoryId} {
-      allow read: if hasAccess();
+      allow read: if canReadData();
       allow create, update, delete: if hasAccess();
     }
     
     // Territory Assignments collection
     match /territoryAssignments/{assignmentId} {
-      allow read: if hasAccess();
+      allow read: if canReadData();
       allow create, update, delete: if hasAccess();
     }
     // Settings collection

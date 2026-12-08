@@ -17,6 +17,8 @@ export const useAuthStore = defineStore('auth', () => {
     const congSettings = ref(null)
     const congregationName = ref('')
     const userPublisherId = ref(null)
+    const userPublisherName = ref(null)
+    const userPioneerType = ref(null)
     const loading = ref(true)
     const error = ref(null)
 
@@ -72,8 +74,13 @@ export const useAuthStore = defineStore('auth', () => {
         try {
             if (!userGroupId.value && userPublisherId.value && userPublisherId.value !== 'host_admin') {
                 const pubDoc = await getDoc(doc(db, 'publishers', userPublisherId.value))
-                if (pubDoc.exists() && pubDoc.data().groupId) {
-                    userGroupId.value = pubDoc.data().groupId
+                if (pubDoc.exists()) {
+                    const pData = pubDoc.data()
+                    userPublisherName.value = pData.name || null
+                    userPioneerType.value = pData.pioneerType || null
+                    if (pData.groupId) {
+                        userGroupId.value = pData.groupId
+                    }
                 }
             }
 
@@ -86,9 +93,12 @@ export const useAuthStore = defineStore('auth', () => {
                     return (target && pName === target) || (altTarget && pName === altTarget)
                 })
                 if (found) {
+                    const pData = found.data()
                     userPublisherId.value = found.id
-                    if (!userGroupId.value && found.data().groupId) {
-                        userGroupId.value = found.data().groupId
+                    userPublisherName.value = pData.name || null
+                    userPioneerType.value = pData.pioneerType || null
+                    if (!userGroupId.value && pData.groupId) {
+                        userGroupId.value = pData.groupId
                     }
                 }
             }
@@ -168,6 +178,8 @@ export const useAuthStore = defineStore('auth', () => {
     })
 
     // Spiritual Role Getters
+    const isViewer = computed(() => userRole.value === 'viewer')
+    const isRP = computed(() => userPioneerType.value === 'RP')
     const isElder = computed(() => userSpiritualRole.value === 'Elder')
     const isMS = computed(() => userSpiritualRole.value === 'Ministerial Servant')
     const isPublisher = computed(() => userSpiritualRole.value === 'Publisher')
@@ -175,6 +187,7 @@ export const useAuthStore = defineStore('auth', () => {
     // Territory specific management permission:
     // "only for service overseer role elder and territory servent elder/MS and territory assistant"
     const canManageTerritory = computed(() => {
+        if (isViewer.value) return false
         if (isAdmin.value) return true
         if (isServiceOverseer.value && userSpiritualRole.value === 'Elder') return true
         if (isTerritoryServant.value && (userSpiritualRole.value === 'Elder' || userSpiritualRole.value === 'Ministerial Servant')) return true
@@ -184,48 +197,58 @@ export const useAuthStore = defineStore('auth', () => {
 
     // Access controls based on role:
     // Home: Admin, and Editor (Elder).
-    // Hidden for Editor - Publisher and Editor - Ministerial Servant roles
+    // Hidden for Viewer, Editor - Publisher and Editor - Ministerial Servant roles
     const canViewHome = computed(() => {
         if (isAdmin.value) return true
+        if (isViewer.value) return false
         if (isEditor.value && (isPublisher.value || isMS.value)) return false
         return isEditor.value || isPublisher.value
     })
     
-    // Congregation: Admin and Editor can view Congregation main menu
-    const canViewDatabase = computed(() => isAdmin.value || isEditor.value)
+    // Congregation: Admin, Editor, and Viewer (Group List only) can view Congregation main menu
+    const canViewDatabase = computed(() => isAdmin.value || isEditor.value || isViewer.value)
 
-    // Congregation -> Overview: Hidden for Editor - Publisher and Editor - Ministerial Servant roles
+    // Congregation -> Overview: Hidden for Viewer, Editor - Publisher and Editor - Ministerial Servant roles
     const canViewCongregationOverview = computed(() => {
         if (isAdmin.value) return true
+        if (isViewer.value) return false
         if (isEditor.value && (isPublisher.value || isMS.value)) return false
         return isEditor.value
     })
     
-    // Publishers List: Admin, or Editor who is Elder. Hidden for Editor (Publisher) and Editor (Ministerial Servant).
+    // Publishers List: Admin, or Editor who is Elder. Hidden for Viewer, Editor (Publisher) and Editor (Ministerial Servant).
     const canViewPublishersList = computed(() => {
         if (isAdmin.value) return true
+        if (isViewer.value) return false
         if (isEditor.value && (isPublisher.value || isMS.value)) return false
         return isEditor.value
     })
 
-    // Groups menu (/congregation/groups): Admin only (hidden for Editor)
+    // Groups menu (/congregation/groups): Admin only (hidden for Editor & Viewer)
     const canViewGroups = computed(() => isAdmin.value)
+    // Groups List (/congregation/groups-list): Admin, Editor, Viewer
+    const canViewGroupsList = computed(() => isAdmin.value || isEditor.value || isViewer.value)
+    // Emergency Contacts: Admin, Editor (hidden for Viewer)
+    const canViewEmergencyContacts = computed(() => isAdmin.value || isEditor.value)
 
-    // Reports: Admin, Editor, Publisher, Service Overseer
-    const canViewReports = computed(() => isAdmin.value || isEditor.value || isPublisher.value || isServiceOverseer.value)
+    // Reports: Admin, Editor, Viewer, Publisher, Service Overseer
+    const canViewReports = computed(() => isAdmin.value || isEditor.value || isViewer.value || isPublisher.value || isServiceOverseer.value)
 
     // Reports -> Overview
     const canViewReportsOverview = computed(() => {
+        if (isViewer.value) return false
         return isAdmin.value || isEditor.value || isPublisher.value || isServiceOverseer.value
     })
 
     // Reports -> Add Report
     const canViewAddReport = computed(() => {
+        if (isViewer.value) return false
         return isAdmin.value || isEditor.value
     })
 
     // Reports -> Add Meeting Attendance: Only for Attendants (for Editor-Publisher and Editor-MS roles)
     const canViewAddMeetingAttendance = computed(() => {
+        if (isViewer.value) return false
         if (isAdmin.value) return true
         if (isEditor.value && (isPublisher.value || isMS.value)) {
             return isAttendant.value
@@ -235,11 +258,13 @@ export const useAuthStore = defineStore('auth', () => {
 
     // Reports -> Reports List
     const canViewReportsList = computed(() => {
+        if (isViewer.value) return false
         return isAdmin.value || isEditor.value
     })
 
     // Reports -> Meeting Attendance List: Only for Attendants (for Editor-Publisher and Editor-MS roles)
     const canViewMeetingAttendanceList = computed(() => {
+        if (isViewer.value) return false
         if (isAdmin.value) return true
         if (isEditor.value && (isPublisher.value || isMS.value)) {
             return isAttendant.value
@@ -247,58 +272,64 @@ export const useAuthStore = defineStore('auth', () => {
         return isAdmin.value || isEditor.value
     })
     
-    // Publisher Record: View allowed for Admin and Editor. (Edit access is restricted to Admin only)
-    const canViewPublisherRecord = computed(() => (isAdmin.value || isEditor.value) && !isPublisher.value)
+    // Publisher Record: View allowed for Admin, Editor, and Viewer (own record only). (Edit access is restricted to Admin only)
+    const canViewPublisherRecord = computed(() => isAdmin.value || isViewer.value || (isEditor.value && !isPublisher.value))
     const canEditPublisherRecord = computed(() => isAdmin.value)
 
-    const canViewReportAnalyze = computed(() => isAdmin.value || isServiceOverseer.value)
-    const canViewSchedule = computed(() => isAdmin.value || isEditor.value)
+    // Service Year Analyse: Admin, Service Overseer, or Viewer who is RP (own RP data only)
+    const canViewReportAnalyze = computed(() => {
+        if (isViewer.value) return isRP.value
+        return isAdmin.value || isServiceOverseer.value
+    })
+    const canViewSchedule = computed(() => isAdmin.value || isEditor.value || isViewer.value)
 
-    // Schedule -> Overview: Hidden for Editor - Publisher role
+    // Schedule -> Overview: Hidden for Viewer and Editor - Publisher role
     const canViewScheduleOverview = computed(() => {
         if (isAdmin.value) return true
+        if (isViewer.value) return false
         if (isEditor.value && isPublisher.value) return false
         return isEditor.value
     })
 
-    // Schedule -> Cleaning: Hidden for Editor - Publisher role
+    // Schedule -> Cleaning: Hidden for Editor - Publisher role; visible for Viewer (Schedule tab only)
     const canViewCleaning = computed(() => {
-        if (isAdmin.value) return true
+        if (isAdmin.value || isViewer.value) return true
         if (isEditor.value && isPublisher.value) return false
         return isEditor.value
     })
 
-    // Schedule -> Sound: Hidden for Editor - Publisher role
+    // Schedule -> Sound: Hidden for Editor - Publisher role; visible for Viewer (Schedule tab only)
     const canViewSound = computed(() => {
-        if (isAdmin.value) return true
+        if (isAdmin.value || isViewer.value) return true
         if (isEditor.value && isPublisher.value) return false
         return isEditor.value
     })
 
     // Territory view controls:
-    // Territory main menu: Admin, Editor, Territory Servant, Territory Assistant, Service Overseer
-    // Hidden for Editor - Publisher role (unless appointed as Territory Assistant)
+    // Territory main menu: Admin, Editor, Viewer (assigned territory only), Territory Servant, Territory Assistant, Service Overseer
     const canViewTerritory = computed(() => {
-        if (isAdmin.value) return true
+        if (isAdmin.value || isViewer.value) return true
         if (isEditor.value && isPublisher.value) {
             return isTerritoryAssistant.value
         }
         return isEditor.value || isTerritoryServant.value || isTerritoryAssistant.value || isServiceOverseer.value
     })
     
-    // Territory Overview & S-13: Admin, Service Overseer, Territory Servant, Territory Assistant (hidden for regular Editor)
+    // Territory Overview & S-13: Admin, Service Overseer, Territory Servant, Territory Assistant (hidden for Viewer and regular Editor)
     const canViewTerritoryOverview = computed(() => {
+        if (isViewer.value) return false
         if (isAdmin.value) return true
         if (isServiceOverseer.value || isTerritoryServant.value || isTerritoryAssistant.value) return true
         return false
     })
     const canViewTerritoryS13 = computed(() => {
+        if (isViewer.value) return false
         if (isAdmin.value) return true
         if (isServiceOverseer.value || isTerritoryServant.value || isTerritoryAssistant.value) return true
         return false
     })
 
-    const hasAccess = computed(() => isAdmin.value || isEditor.value || isPublisher.value || isServiceOverseer.value || isTerritoryServant.value || isTerritoryAssistant.value)
+    const hasAccess = computed(() => isAdmin.value || isEditor.value || isViewer.value || isPublisher.value || isServiceOverseer.value || isTerritoryServant.value || isTerritoryAssistant.value)
 
     // Actions
     const fetchCongSettings = async () => {
@@ -518,6 +549,8 @@ export const useAuthStore = defineStore('auth', () => {
         userSpiritualRole,
         userGroupId,
         userPublisherId,
+        userPublisherName,
+        userPioneerType,
         congSettings,
         congregationName,
         loading,
@@ -534,6 +567,8 @@ export const useAuthStore = defineStore('auth', () => {
         isServiceCommittee,
         canDelete,
         isEditor,
+        isViewer,
+        isRP,
         isElder,
         isMS,
         isPublisher,
@@ -545,6 +580,8 @@ export const useAuthStore = defineStore('auth', () => {
         canViewCongregationOverview,
         canViewPublishersList,
         canViewGroups,
+        canViewGroupsList,
+        canViewEmergencyContacts,
         canViewReports,
         canViewReportsOverview,
         canViewAddReport,

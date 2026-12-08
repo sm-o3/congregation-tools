@@ -44,7 +44,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const hideOverviewAndS99 = computed(() => {
-  return authStore.isEditor && (authStore.isPublisher || authStore.isMS)
+  return authStore.isViewer || (authStore.isEditor && (authStore.isPublisher || authStore.isMS))
 })
 
 const validTabs = ['overview', 'schedule', 'generator', 'master']

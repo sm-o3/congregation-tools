@@ -60,6 +60,7 @@
           active-class="nav-item-active"
         />
         <v-list-item 
+          v-if="authStore.canViewGroupsList"
           prepend-icon="mdi-table" 
           title="Groups List" 
           to="/congregation/groups-list"
@@ -68,6 +69,7 @@
           active-class="nav-item-active"
         />
         <v-list-item 
+          v-if="authStore.canViewEmergencyContacts"
           prepend-icon="mdi-account-alert" 
           title="Emergency Contacts" 
           to="/congregation/emergency-contacts"

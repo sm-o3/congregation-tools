@@ -617,6 +617,7 @@ const authStore = useAuthStore()
 const loading = ref(true)
 const territorySearch = ref('')
 const territories = ref([])
+const territoryAssignments = ref([])
 const groups = ref([])
 
 // Permissions:
@@ -667,8 +668,18 @@ const sortedTerritories = computed(() => {
 const filteredTerritories = computed(() => {
   let list = [...sortedTerritories.value]
 
-  // If Editor is not Territory Assistant (or Territory Servant/Service Overseer/Admin), only show their group's territories
-  if (authStore.isEditor && !authStore.isAdmin && !authStore.isTerritoryAssistant && !authStore.isTerritoryServant && !authStore.isServiceOverseer) {
+  if (authStore.isViewer) {
+    const myNames = [authStore.userPublisherName, authStore.user?.displayName]
+      .filter(Boolean)
+      .map(n => n.trim().toLowerCase())
+    const myAssignedTerrNos = new Set(
+      territoryAssignments.value
+        .filter(a => !a.dateCompleted && a.assignedTo && myNames.includes(a.assignedTo.trim().toLowerCase()))
+        .map(a => String(a.terrNo).trim())
+    )
+    list = list.filter(t => myAssignedTerrNos.has(String(t.number).trim()))
+  } else if (authStore.isEditor && !authStore.isAdmin && !authStore.isTerritoryAssistant && !authStore.isTerritoryServant && !authStore.isServiceOverseer) {
+    // If Editor is not Territory Assistant (or Territory Servant/Service Overseer/Admin), only show their group's territories
     list = list.filter(t => authStore.userGroupId && t.groupId === authStore.userGroupId)
   }
 
@@ -688,11 +699,24 @@ const filteredTerritories = computed(() => {
 
 // --- LIFECYCLE & DATA LOADING ---
 onMounted(async () => {
-  await Promise.all([
+  const tasks = [
     loadTerritories(),
     loadGroups()
-  ])
+  ]
+  if (authStore.isViewer) {
+    tasks.push(loadTerritoryAssignments())
+  }
+  await Promise.all(tasks)
 })
+
+async function loadTerritoryAssignments() {
+  try {
+    const snap = await getDocs(collection(db, 'territoryAssignments'))
+    territoryAssignments.value = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+  } catch (err) {
+    console.error('Error loading territory assignments:', err)
+  }
+}
 
 async function loadTerritories() {
   loading.value = true

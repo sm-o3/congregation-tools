@@ -8,7 +8,7 @@
 
     <!-- Navigation Tabs -->
     <v-tabs v-model="activeTab" color="primary" class="mb-6 oclm-tabs" grow>
-      <v-tab v-if="!isEditorPublisher" value="overview">Overview</v-tab>
+      <v-tab v-if="!hideOverview" value="overview">Overview</v-tab>
       <v-tab value="schedule">Schedule</v-tab>
       <v-tab v-if="authStore.isAdmin" value="generator">Generator</v-tab>
       <v-tab v-if="!hideWorkbooks" value="workbooks">Workbooks</v-tab>
@@ -16,7 +16,7 @@
 
     <v-window v-model="activeTab" :touch="false">
       <!-- Tab 1: Overview Analytics -->
-      <v-window-item v-if="!isEditorPublisher" value="overview">
+      <v-window-item v-if="!hideOverview" value="overview">
         <OCLMOverview ref="overviewRef" />
       </v-window-item>
 
@@ -294,18 +294,21 @@ import OCLMOverview from '@/components/schedule/OCLMOverview.vue'
 const authStore = useAuthStore()
 const isEditorPublisher = computed(() => authStore.isEditor && authStore.isPublisher)
 const isEditorMS = computed(() => authStore.isEditor && authStore.isMS)
-const hideWorkbooks = computed(() => authStore.isEditor && (authStore.isPublisher || authStore.isMS))
+const hideOverview = computed(() => authStore.isViewer || isEditorPublisher.value)
+const hideWorkbooks = computed(() => authStore.isViewer || (authStore.isEditor && (authStore.isPublisher || authStore.isMS)))
 
 const getInitialTab = () => {
-  if (isEditorPublisher.value) return 'schedule'
+  if (authStore.isViewer || isEditorPublisher.value) return 'schedule'
   if (isEditorMS.value) return 'overview'
   return 'workbooks'
 }
 
 const activeTab = ref(getInitialTab())
 
-watch([isEditorPublisher, isEditorMS], () => {
-  if (isEditorPublisher.value && (activeTab.value === 'overview' || activeTab.value === 'workbooks')) {
+watch([() => authStore.isViewer, isEditorPublisher, isEditorMS], () => {
+  if (authStore.isViewer) {
+    activeTab.value = 'schedule'
+  } else if (isEditorPublisher.value && (activeTab.value === 'overview' || activeTab.value === 'workbooks')) {
     activeTab.value = 'schedule'
   } else if (isEditorMS.value && activeTab.value === 'workbooks') {
     activeTab.value = 'overview'

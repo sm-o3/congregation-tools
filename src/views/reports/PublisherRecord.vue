@@ -457,6 +457,9 @@ const getPublisherPdfFileName = (pub) => {
 // Filtered publishers array applying Editor restrictions & Filter Mode
 const filteredPublishers = computed(() => {
   let list = publishers.value
+  if (authStore.isViewer) {
+    return list.filter(p => authStore.userPublisherId && p.id === authStore.userPublisherId)
+  }
   if (authStore.isEditor && authStore.userGroupId) {
     list = list.filter(p => p.groupId === authStore.userGroupId)
   }
@@ -469,11 +472,16 @@ const filteredPublishers = computed(() => {
 })
 
 watch(filteredPublishers, (newList) => {
+  if (authStore.isViewer && newList.length > 0 && selectedPublisherId.value !== newList[0].id) {
+    selectedPublisherId.value = newList[0].id
+    loadPublisherData()
+    return
+  }
   if (selectedPublisherId.value && !newList.some(p => p.id === selectedPublisherId.value)) {
     selectedPublisherId.value = null
     selectedPublisher.value = null
   }
-})
+}, { immediate: true })
 
 watch(filterMode, (newVal) => {
   if (newVal !== 'By Group') {

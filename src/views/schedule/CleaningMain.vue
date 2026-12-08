@@ -8,8 +8,8 @@
 
     <v-tabs v-model="activeTab" color="primary" class="mb-6" show-arrows>
       <v-tab value="schedule">Schedule</v-tab>
-      <v-tab value="generator">Generator</v-tab>
-      <v-tab value="publishers">Select Publishers</v-tab>
+      <v-tab v-if="!authStore.isViewer" value="generator">Generator</v-tab>
+      <v-tab v-if="!authStore.isViewer" value="publishers">Select Publishers</v-tab>
     </v-tabs>
 
     <v-window v-model="activeTab" :touch="false">
@@ -17,7 +17,7 @@
         <CleaningSchedule @refresh="loadData" :schedule-data="schedule" />
       </v-window-item>
       
-      <v-window-item value="generator">
+      <v-window-item v-if="!authStore.isViewer" value="generator">
         <CleaningGenerator 
           :groups="groups" 
           :publishers="publishers" 
@@ -26,7 +26,7 @@
         />
       </v-window-item>
       
-      <v-window-item value="publishers">
+      <v-window-item v-if="!authStore.isViewer" value="publishers">
         <CleaningPublishers 
           :groups="groups" 
           :publishers="publishers" 

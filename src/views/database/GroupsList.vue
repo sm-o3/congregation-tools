@@ -387,8 +387,12 @@ const initializeGroupMembers = () => {
     const overseerName = group?.overseer
     const assistantName = group?.assistant
     
-    // All publishers belonging to this group
-    const groupPubs = publishers.value.filter(p => p.groupId === group.id)
+    // All publishers belonging to this group (hide Inactive/Removed for Viewer)
+    const groupPubs = publishers.value.filter(p => {
+      if (p.groupId !== group.id) return false
+      if (authStore.isViewer && (p.role === 'Inactive Publisher' || p.role === 'Removed')) return false
+      return true
+    })
     
     // Filter out overseer and assistant
     const regularPubs = groupPubs.filter(p => p.name !== overseerName && p.name !== assistantName)

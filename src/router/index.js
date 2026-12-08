@@ -53,14 +53,14 @@ const routes = [
         path: '/congregation/groups-list',
         name: 'GroupsList',
         component: () => import('@/views/database/GroupsList.vue'),
-        meta: { requiresAuth: true, rbacCheck: 'canViewDatabase' }
+        meta: { requiresAuth: true, rbacCheck: 'canViewGroupsList' }
     },
     { path: '/database/groups-list', redirect: '/congregation/groups-list' },
     {
         path: '/congregation/emergency-contacts',
         name: 'EmergencyContacts',
         component: () => import('@/views/database/EmergencyContacts.vue'),
-        meta: { requiresAuth: true, rbacCheck: 'canViewDatabase' }
+        meta: { requiresAuth: true, rbacCheck: 'canViewEmergencyContacts' }
     },
     { path: '/database/emergency-contacts', redirect: '/congregation/emergency-contacts' },
     // Reports routes
@@ -172,6 +172,7 @@ const router = createRouter({
 // Navigation guard
 const getDefaultLandingPage = (authStore) => {
     if (authStore.canViewHome) return '/'
+    if (authStore.isViewer) return '/congregation/groups-list'
     if (authStore.canViewReportsOverview) return '/reports/overview'
     if (authStore.isAttendant) return '/reports/meeting-attendance-list'
     if (authStore.canViewMeetingAttendanceList) return '/reports/meeting-attendance-list'
