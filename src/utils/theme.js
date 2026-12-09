@@ -3,23 +3,43 @@ import { db } from '@/config/firebase'
 
 export const DEFAULT_THEME = {
   light: {
-    primary: '#6366F1',
-    secondary: '#8B5CF6',
+    primary: '#4F46E5',
+    secondary: '#0EA5E9',
     accent: '#F59E0B',
-    background: '#F0F2F5',
+    background: '#E8EEF7',
     surface: '#FFFFFF',
-    text: '#1E293B',
-    subtext: '#64748B'
+    text: '#0F172A',
+    subtext: '#475569',
+    glass: true
   },
   dark: {
-    primary: '#818CF8',
+    primary: '#60A5FA',
     secondary: '#A78BFA',
     accent: '#FBBF24',
-    background: '#0F0D1A',
-    surface: '#1E1B2E',
-    text: '#E2E8F0',
-    subtext: '#94A3B8'
+    background: '#090D16',
+    surface: '#131B2E',
+    text: '#F1F5F9',
+    subtext: '#94A3B8',
+    glass: true
   }
+}
+
+function hexToRgbTriplet(hex, fallback = '255, 255, 255') {
+  if (!hex || typeof hex !== 'string') return fallback
+  const clean = hex.replace('#', '').trim()
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16)
+    const g = parseInt(clean[1] + clean[1], 16)
+    const b = parseInt(clean[2] + clean[2], 16)
+    return [r, g, b].some(Number.isNaN) ? fallback : `${r}, ${g}, ${b}`
+  }
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16)
+    const g = parseInt(clean.slice(2, 4), 16)
+    const b = parseInt(clean.slice(4, 6), 16)
+    return [r, g, b].some(Number.isNaN) ? fallback : `${r}, ${g}, ${b}`
+  }
+  return fallback
 }
 
 const STORAGE_KEY = 'cong_custom_theme_config'
@@ -89,10 +109,27 @@ export function applyTheme(vuetifyTheme, config) {
   }
   if (config.light?.background) {
     document.documentElement.style.setProperty('--app-bg-light', config.light.background)
+    document.documentElement.style.setProperty('--app-bg-rgb-light', hexToRgbTriplet(config.light.background, '240, 242, 245'))
   }
   if (config.dark?.background) {
     document.documentElement.style.setProperty('--app-bg-dark', config.dark.background)
+    document.documentElement.style.setProperty('--app-bg-rgb-dark', hexToRgbTriplet(config.dark.background, '15, 13, 26'))
   }
+  if (config.light?.surface) {
+    document.documentElement.style.setProperty('--app-surface-rgb-light', hexToRgbTriplet(config.light.surface, '255, 255, 255'))
+  }
+  if (config.dark?.surface) {
+    document.documentElement.style.setProperty('--app-surface-rgb-dark', hexToRgbTriplet(config.dark.surface, '30, 27, 46'))
+  }
+  if (config.light?.primary) {
+    document.documentElement.style.setProperty('--app-primary-rgb-light', hexToRgbTriplet(config.light.primary, '99, 102, 241'))
+  }
+  if (config.dark?.primary) {
+    document.documentElement.style.setProperty('--app-primary-rgb-dark', hexToRgbTriplet(config.dark.primary, '129, 140, 248'))
+  }
+
+  document.documentElement.classList.toggle('theme-glass-light', Boolean(config.light?.glass))
+  document.documentElement.classList.toggle('theme-glass-dark', Boolean(config.dark?.glass))
 }
 
 export async function fetchRemoteTheme(vuetifyTheme) {

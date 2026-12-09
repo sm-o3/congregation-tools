@@ -18,19 +18,46 @@
             />
           </v-col>
           <v-col cols="12" sm="5" md="5">
-            <v-select
-              v-model="selectedIssueKey"
-              :items="filteredIssueOptions"
-              item-title="label"
-              item-value="key"
-              label="Select Workbook Issue (Month)"
-              variant="outlined"
-              density="comfortable"
-              hide-details
-              prepend-inner-icon="mdi-book-open-variant"
-              :loading="loadingIssues"
-              no-data-text="No Tamil workbook issues synced for this service year"
-            />
+            <div class="d-flex align-center ga-2">
+              <v-select
+                v-model="selectedIssueKey"
+                :items="filteredIssueOptions"
+                item-title="label"
+                item-value="key"
+                :item-props="item => ({ disabled: !item.available })"
+                label="Select Workbook Issue (Month)"
+                variant="outlined"
+                density="comfortable"
+                hide-details
+                prepend-inner-icon="mdi-book-open-variant"
+                :loading="loadingIssues"
+                no-data-text="No Tamil workbook issues synced for this service year"
+                class="flex-grow-1"
+              />
+              <v-tooltip location="top" text="Skip Weeks (Assembly, Convention, Memorial)">
+                <template v-slot:activator="{ props: tipProps }">
+                  <v-badge
+                    :model-value="skippedWeekIds.length > 0"
+                    :content="skippedWeekIds.length"
+                    color="error"
+                    offset-x="4"
+                    offset-y="4"
+                  >
+                    <v-btn
+                      v-bind="tipProps"
+                      :color="skippedWeekIds.length > 0 ? 'warning' : 'primary'"
+                      variant="tonal"
+                      icon="mdi-calendar-remove-outline"
+                      size="large"
+                      rounded="lg"
+                      :disabled="!selectedIssueKey"
+                      :loading="loadingCalendarWeeks"
+                      @click="openSkipWeeksDialog"
+                    />
+                  </v-badge>
+                </template>
+              </v-tooltip>
+            </div>
           </v-col>
           <v-col cols="12" sm="3" md="4" class="d-flex ga-2 justify-end flex-wrap">
             <v-btn
@@ -115,6 +142,98 @@
       </div>
     </v-card>
 
+    <!-- Skip Weeks Calendar Dialog -->
+    <v-dialog v-model="skipWeeksDialog" max-width="780px" scrollable>
+      <v-card class="rounded-xl overflow-hidden">
+        <v-card-title class="bg-primary text-white pa-4 d-flex align-center justify-space-between">
+          <div class="d-flex align-center ga-2">
+            <v-icon>mdi-calendar-remove-outline</v-icon>
+            <span class="font-weight-bold">Skip Weeks (Assembly / Convention / Memorial)</span>
+          </div>
+          <v-btn icon="mdi-close" variant="text" color="white" size="small" @click="skipWeeksDialog = false" />
+        </v-card-title>
+        <v-card-text class="pa-4">
+          <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-4">
+            <div class="text-body-2 text-medium-emphasis">
+              Tap any highlighted week in the calendar to skip or include it in <strong>Auto Assign</strong>.
+            </div>
+            <v-chip v-if="skippedWeekIds.length > 0" color="warning" variant="tonal" size="small" class="font-weight-bold">
+              {{ skippedWeekIds.length }} week(s) skipped
+            </v-chip>
+          </div>
+
+          <v-row>
+            <v-col v-for="calMonth in calendarMonths" :key="calMonth.key" cols="12" md="6">
+              <v-card variant="outlined" class="rounded-lg pa-3">
+                <div class="text-subtitle-1 font-weight-bold text-center mb-2 text-primary">
+                  {{ calMonth.title }}
+                </div>
+                <div class="cal-weekdays">
+                  <div v-for="d in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']" :key="d" class="cal-weekday-cell">
+                    {{ d }}
+                  </div>
+                </div>
+                <div
+                  v-for="(row, rIdx) in calMonth.rows"
+                  :key="rIdx"
+                  class="cal-week-row"
+                  :class="{
+                    'cal-week-active': row.weekId && !skippedWeekIds.includes(row.weekId),
+                    'cal-week-skipped': row.weekId && skippedWeekIds.includes(row.weekId),
+                    'cal-week-clickable': !!row.weekId
+                  }"
+                  @click="row.weekId && toggleSkipWeek(row.weekId)"
+                >
+                  <div
+                    v-for="(cell, cIdx) in row.days"
+                    :key="cIdx"
+                    class="cal-day-cell"
+                    :class="{ 'cal-day-outside': !cell.inMonth }"
+                  >
+                    <span>{{ cell.day }}</span>
+                  </div>
+                  <v-icon
+                    v-if="row.weekId"
+                    size="16"
+                    class="cal-week-status-icon"
+                    :color="skippedWeekIds.includes(row.weekId) ? 'error' : 'primary'"
+                  >
+                    {{ skippedWeekIds.includes(row.weekId) ? 'mdi-close-circle' : 'mdi-check-circle' }}
+                  </v-icon>
+                </div>
+              </v-card>
+            </v-col>
+          </v-row>
+
+          <div v-if="issueWeeksForCalendar.length > 0" class="mt-4">
+            <div class="text-caption font-weight-bold text-medium-emphasis mb-2">ISSUE WEEKS</div>
+            <div class="d-flex flex-wrap ga-2">
+              <v-chip
+                v-for="wk in issueWeeksForCalendar"
+                :key="wk.weekId"
+                :color="skippedWeekIds.includes(wk.weekId) ? 'error' : 'primary'"
+                :variant="skippedWeekIds.includes(wk.weekId) ? 'outlined' : 'tonal'"
+                :prepend-icon="skippedWeekIds.includes(wk.weekId) ? 'mdi-calendar-remove' : 'mdi-calendar-check'"
+                class="cursor-pointer"
+                @click="toggleSkipWeek(wk.weekId)"
+              >
+                <span :class="{ 'text-decoration-line-through': skippedWeekIds.includes(wk.weekId) }">
+                  {{ wk.label }}
+                </span>
+              </v-chip>
+            </div>
+          </div>
+        </v-card-text>
+        <v-card-actions class="pa-4 pt-0">
+          <v-btn v-if="skippedWeekIds.length > 0" variant="text" color="error" @click="skippedWeekIds = []">
+            Clear Skipped
+          </v-btn>
+          <v-spacer />
+          <v-btn color="primary" variant="flat" @click="skipWeeksDialog = false">Done</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="3500">
       {{ snackbar.text }}
     </v-snackbar>
@@ -165,6 +284,12 @@ const draftIssueMeta = ref(null)
 const expandedPanels = ref([0])
 const snackbar = ref({ show: false, text: '', color: 'success' })
 
+// Skip Weeks Calendar state
+const skipWeeksDialog = ref(false)
+const loadingCalendarWeeks = ref(false)
+const issueWeeksForCalendar = ref([])
+const skippedWeekIds = ref([])
+
 const tamilIssueMonthNames = {
   1: 'ஜனவரி–பிப்ரவரி',
   3: 'மார்ச்–ஏப்ரல்',
@@ -176,28 +301,130 @@ const tamilIssueMonthNames = {
 
 const filteredIssueOptions = computed(() => {
   const sy = Number(selectedServiceYear.value)
-  return allIssues.value
-    .filter(i => (i.year === sy - 1 && i.issueMonth >= 9) || (i.year === sy && i.issueMonth <= 7))
-    .map(i => ({
-      ...i,
-      label: tamilIssueMonthNames[i.issueMonth] || `Month ${i.issueMonth}`
-    }))
+  const slots = [
+    { year: sy - 1, issueMonth: 9 },
+    { year: sy - 1, issueMonth: 11 },
+    { year: sy, issueMonth: 1 },
+    { year: sy, issueMonth: 3 },
+    { year: sy, issueMonth: 5 },
+    { year: sy, issueMonth: 7 }
+  ]
+  return slots.map(slot => {
+    const key = `${slot.year}-${String(slot.issueMonth).padStart(2, '0')}`
+    const available = allIssues.value.some(i => i.key === key)
+    const baseLabel = tamilIssueMonthNames[slot.issueMonth] || `Month ${slot.issueMonth}`
+    return {
+      key,
+      year: slot.year,
+      issueMonth: slot.issueMonth,
+      available,
+      label: available ? baseLabel : `${baseLabel} (Not available)`
+    }
+  })
 })
 
 watch(filteredIssueOptions, (opts) => {
-  if (opts.length === 0) {
+  const availOpts = opts.filter(o => o.available)
+  if (availOpts.length === 0) {
     selectedIssueKey.value = null
     return
   }
-  if (!opts.some(o => o.key === selectedIssueKey.value)) {
+  if (!availOpts.some(o => o.key === selectedIssueKey.value)) {
     const now = new Date()
     const curY = now.getFullYear()
     const curIssueM = Math.floor(now.getMonth() / 2) * 2 + 1
     const currentKey = `${curY}-${String(curIssueM).padStart(2, '0')}`
-    const found = opts.find(i => i.key === currentKey)
-    selectedIssueKey.value = found ? found.key : opts[opts.length - 1].key
+    const found = availOpts.find(i => i.key === currentKey)
+    selectedIssueKey.value = found ? found.key : availOpts[availOpts.length - 1].key
   }
 }, { immediate: true })
+
+watch(selectedIssueKey, () => {
+  skippedWeekIds.value = []
+  issueWeeksForCalendar.value = []
+})
+
+const toYmd = (d) => {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+const toggleSkipWeek = (weekId) => {
+  if (!weekId) return
+  if (skippedWeekIds.value.includes(weekId)) {
+    skippedWeekIds.value = skippedWeekIds.value.filter(id => id !== weekId)
+  } else {
+    skippedWeekIds.value = [...skippedWeekIds.value, weekId]
+  }
+}
+
+const openSkipWeeksDialog = async () => {
+  const selectedOpt = filteredIssueOptions.value.find(i => i.key === selectedIssueKey.value && i.available)
+  if (!selectedOpt) return
+  loadingCalendarWeeks.value = true
+  try {
+    const issue = await getMwbSchedule(selectedOpt.year, selectedOpt.issueMonth, 'TL')
+    issueWeeksForCalendar.value = (issue.weeks || []).map((wb, wIdx) => {
+      const weekId = props.parseWeekStartKey(wb.week_title, issue.year, issue.issue_month) || `${issue.year}-${String(issue.issue_month).padStart(2, '0')}-w${wIdx + 1}`
+      return {
+        weekId,
+        label: wb.week_title || weekId
+      }
+    })
+    skipWeeksDialog.value = true
+  } catch (err) {
+    console.error('Error loading issue weeks for calendar:', err)
+    snackbar.value = { show: true, text: 'Failed to load weeks for calendar.', color: 'error' }
+  } finally {
+    loadingCalendarWeeks.value = false
+  }
+}
+
+const calendarMonths = computed(() => {
+  const selectedOpt = filteredIssueOptions.value.find(i => i.key === selectedIssueKey.value)
+  if (!selectedOpt) return []
+
+  const weekIdSet = new Set(issueWeeksForCalendar.value.map(w => w.weekId))
+  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+  return [selectedOpt.issueMonth, selectedOpt.issueMonth + 1].map(mNum => {
+    const year = selectedOpt.year
+    const mIdx = mNum - 1
+    const firstDay = new Date(year, mIdx, 1)
+    const lastDay = new Date(year, mIdx + 1, 0)
+
+    // Monday-based grid start
+    const startDow = firstDay.getDay() // 0=Sun..6=Sat
+    const diffToMon = startDow === 0 ? -6 : 1 - startDow
+    const cursor = new Date(year, mIdx, 1 + diffToMon)
+
+    const rows = []
+    while (cursor <= lastDay || rows.length < 4) {
+      const mondayId = toYmd(cursor)
+      const days = []
+      for (let i = 0; i < 7; i++) {
+        days.push({
+          day: cursor.getDate(),
+          inMonth: cursor.getMonth() === mIdx
+        })
+        cursor.setDate(cursor.getDate() + 1)
+      }
+      rows.push({
+        weekId: weekIdSet.has(mondayId) ? mondayId : null,
+        days
+      })
+      if (cursor > lastDay && cursor.getDay() === 1) break
+    }
+
+    return {
+      key: `${year}-${mNum}`,
+      title: `${monthNames[mIdx]} ${year}`,
+      rows
+    }
+  })
+})
 
 const draftIssueTitle = computed(() => {
   if (!draftIssueMeta.value) return ''
@@ -428,12 +655,22 @@ const autoAssignIssue = async () => {
       return sum / pool.length
     }
 
-    const generated = issue.weeks.map((wb, wIdx) => {
+    const weeksToAssign = (issue.weeks || []).filter((wb, wIdx) => {
+      const wkId = props.parseWeekStartKey(wb.week_title, issue.year, issue.issue_month) || `${issue.year}-${String(issue.issue_month).padStart(2, '0')}-w${wIdx + 1}`
+      return !skippedWeekIds.value.includes(wkId)
+    })
+
+    if (weeksToAssign.length === 0) {
+      snackbar.value = { show: true, text: 'All weeks in this issue are skipped. Unskip at least one week.', color: 'warning' }
+      return
+    }
+
+    const generated = weeksToAssign.map((wb, wIdx) => {
       const seq = orderSeq++
       const used = new Set()
 
-      const chairman = pickFairly(elders, 'chairman', used, seq)
-      const auxCounselor = props.useAuxiliaryClassroom ? pickFairly(elders, 'auxCounselor', used, seq) : ''
+      const chairman = pickFairly(eldersAndMs, 'chairman', used, seq)
+      const auxCounselor = props.useAuxiliaryClassroom ? pickFairly(eldersAndMs, 'auxCounselor', used, seq) : ''
       const openingPrayer = pickFairly(baptizedBrothers, 'prayer', used, seq)
 
       const tParts = wb.sections?.treasures?.parts || []
@@ -489,7 +726,7 @@ const autoAssignIssue = async () => {
         if (isBibleStudyPart(part, idx, lParts.length)) {
           return {
             assignee: '',
-            conductor: pickFairly(elders, 'cbsConductor', used, seq),
+            conductor: pickFairly(eldersAndMs, 'cbsConductor', used, seq),
             reader: pickFairly(baptizedBrothers, 'cbsReader', used, seq)
           }
         }
@@ -593,3 +830,69 @@ onMounted(() => {
   loadDraftFromLocal()
 })
 </script>
+
+<style scoped>
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr) 22px;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.cal-weekday-cell {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.65;
+  padding: 2px 0;
+}
+
+.cal-week-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr) 22px;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px;
+  border-radius: 8px;
+  margin-bottom: 3px;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.cal-week-clickable {
+  cursor: pointer;
+}
+
+.cal-week-active {
+  background-color: rgba(var(--v-theme-primary), 0.14);
+  border: 1px solid rgba(var(--v-theme-primary), 0.35);
+}
+
+.cal-week-active:hover {
+  background-color: rgba(var(--v-theme-primary), 0.22);
+}
+
+.cal-week-skipped {
+  background-color: rgba(var(--v-theme-error), 0.1);
+  border: 1px dashed rgba(var(--v-theme-error), 0.45);
+  opacity: 0.72;
+}
+
+.cal-week-skipped .cal-day-cell span {
+  text-decoration: line-through;
+}
+
+.cal-day-cell {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+.cal-day-outside {
+  opacity: 0.35;
+}
+
+.cal-week-status-icon {
+  justify-self: center;
+}
+</style>

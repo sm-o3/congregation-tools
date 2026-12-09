@@ -21,7 +21,7 @@
               <template v-if="editable && assignments">
                 <v-autocomplete
                   v-model="assignments.chairman"
-                  :items="publisherItems"
+                  :items="elderAndMsItems"
                   item-title="name"
                   item-value="name"
                   placeholder="சேர்மன்"
@@ -45,7 +45,7 @@
               <template v-if="editable && assignments">
                 <v-autocomplete
                   v-model="assignments.auxCounselor"
-                  :items="publisherItems"
+                  :items="elderAndMsItems"
                   item-title="name"
                   item-value="name"
                   placeholder="ஆலோசகர்"
@@ -69,7 +69,7 @@
               <template v-if="editable && assignments">
                 <v-autocomplete
                   v-model="assignments.openingPrayer"
-                  :items="publisherItems"
+                  :items="baptizedBrotherItems"
                   item-title="name"
                   item-value="name"
                   placeholder="ஜெபம்"
@@ -117,7 +117,7 @@
                 <template v-if="editable && assignments">
                   <v-autocomplete
                     v-model="assignments.treasuresTalk"
-                    :items="publisherItems"
+                    :items="elderAndMsItems"
                     item-title="name"
                     item-value="name"
                     placeholder="பெயர்"
@@ -139,7 +139,7 @@
                 <template v-if="editable && assignments">
                   <v-autocomplete
                     v-model="assignments.treasuresGems"
-                    :items="publisherItems"
+                    :items="elderAndMsItems"
                     item-title="name"
                     item-value="name"
                     placeholder="பெயர்"
@@ -160,7 +160,7 @@
                 <template v-if="editable && assignments">
                   <v-autocomplete
                     v-model="assignments.bibleReadingAux"
-                    :items="publisherItems"
+                    :items="brotherItems"
                     item-title="name"
                     item-value="name"
                     placeholder="துணை வகுப்பு"
@@ -177,7 +177,7 @@
                 <template v-if="editable && assignments">
                   <v-autocomplete
                     v-model="assignments.bibleReadingMain"
-                    :items="publisherItems"
+                    :items="brotherItems"
                     item-title="name"
                     item-value="name"
                     placeholder="மெயின் ஹால்"
@@ -217,7 +217,7 @@
                 <div class="d-flex flex-column ga-1">
                   <v-autocomplete
                     v-model="assignments.ministry[idx].auxStudent"
-                    :items="publisherItems"
+                    :items="getMinistryStudentItems(part)"
                     item-title="name"
                     item-value="name"
                     placeholder="மாணவர்"
@@ -253,7 +253,7 @@
                 <div class="d-flex flex-column ga-1">
                   <v-autocomplete
                     v-model="assignments.ministry[idx].mainStudent"
-                    :items="publisherItems"
+                    :items="getMinistryStudentItems(part)"
                     item-title="name"
                     item-value="name"
                     placeholder="மாணவர்"
@@ -311,7 +311,7 @@
                   <div class="d-flex ga-2 flex-wrap">
                     <v-autocomplete
                       v-model="assignments.living[idx].conductor"
-                      :items="publisherItems"
+                      :items="elderAndMsItems"
                       item-title="name"
                       item-value="name"
                       placeholder="நடத்துபவர்"
@@ -323,7 +323,7 @@
                     />
                     <v-autocomplete
                       v-model="assignments.living[idx].reader"
-                      :items="publisherItems"
+                      :items="baptizedBrotherItems"
                       item-title="name"
                       item-value="name"
                       placeholder="வாசிப்பவர்"
@@ -338,7 +338,7 @@
                 <v-autocomplete
                   v-else
                   v-model="assignments.living[idx].assignee"
-                  :items="publisherItems"
+                  :items="getLivingPartItems(part)"
                   item-title="name"
                   item-value="name"
                   placeholder="பெயர்"
@@ -373,7 +373,7 @@
               <template v-if="editable && assignments">
                 <v-autocomplete
                   v-model="assignments.closingPrayer"
-                  :items="publisherItems"
+                  :items="baptizedBrotherItems"
                   item-title="name"
                   item-value="name"
                   placeholder="ஜெபம்"
@@ -410,6 +410,44 @@ const publisherItems = computed(() => {
   return [...props.publishers]
     .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
 })
+
+const brotherItems = computed(() => {
+  return publisherItems.value.filter(p => p.gender === 'Male')
+})
+
+const baptizedBrotherItems = computed(() => {
+  return brotherItems.value.filter(p => p.role !== 'Un-Baptized Publisher')
+})
+
+const elderItems = computed(() => {
+  const list = publisherItems.value.filter(p => p.role === 'Elder')
+  return list.length > 0 ? list : baptizedBrotherItems.value
+})
+
+const elderAndMsItems = computed(() => {
+  const list = publisherItems.value.filter(p => p.role === 'Elder' || p.role === 'Ministerial Servant')
+  return list.length > 0 ? list : baptizedBrotherItems.value
+})
+
+const getMinistryStudentItems = (part) => {
+  if (!partNeedsAssistant(part)) return brotherItems.value
+  return publisherItems.value
+}
+
+const getLivingPartItems = (part) => {
+  if (!part) return elderAndMsItems.value
+  const text = `${part.title || ''} ${part.notes || ''}`.toLowerCase()
+  if (
+    text.includes('சபைத் தேவைகள்') ||
+    text.includes('local needs') ||
+    text.includes('ஒரு மூப்பர்') ||
+    text.includes('மூப்பர்') ||
+    text.includes('elder')
+  ) {
+    return elderItems.value
+  }
+  return elderAndMsItems.value
+}
 
 const isTreasuresBibleReading = (part, idx) => {
   if (part.part_number === 3) return true

@@ -88,4 +88,45 @@ html {
 .v-theme--dark .text-grey-darken-1 {
   color: var(--app-subtext-dark, #94A3B8) !important;
 }
+
+/* Translucent Blur / Glassmorphism Theme Mode */
+html.theme-glass-light .v-application.v-theme--light {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(var(--app-primary-rgb-light, 99, 102, 241), 0.16), transparent 42%),
+    radial-gradient(circle at 88% 80%, rgba(14, 165, 233, 0.14), transparent 45%),
+    var(--app-bg-light, #E8EEF7) !important;
+}
+
+html.theme-glass-dark .v-application.v-theme--dark {
+  background:
+    radial-gradient(circle at 15% 15%, rgba(var(--app-primary-rgb-dark, 129, 140, 248), 0.18), transparent 45%),
+    radial-gradient(circle at 85% 85%, rgba(167, 139, 250, 0.14), transparent 45%),
+    var(--app-bg-dark, #090D16) !important;
+}
+
+html.theme-glass-light .v-theme--light .v-card:not(.v-card--variant-tonal):not([class*="bg-"]),
+html.theme-glass-light .v-theme--light .v-app-bar,
+html.theme-glass-light .v-theme--light .v-navigation-drawer,
+html.theme-glass-light .v-theme--light .v-expansion-panel,
+html.theme-glass-light .v-overlay__content > .v-card,
+html.theme-glass-light .v-overlay__content > .v-list {
+  background-color: rgba(var(--app-surface-rgb-light, 255, 255, 255), 0.65) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow: 0 8px 32px rgba(15, 23, 42, 0.08) !important;
+}
+
+html.theme-glass-dark .v-theme--dark .v-card:not(.v-card--variant-tonal):not([class*="bg-"]),
+html.theme-glass-dark .v-theme--dark .v-app-bar,
+html.theme-glass-dark .v-theme--dark .v-navigation-drawer,
+html.theme-glass-dark .v-theme--dark .v-expansion-panel,
+html.theme-glass-dark .v-overlay__content > .v-card,
+html.theme-glass-dark .v-overlay__content > .v-list {
+  background-color: rgba(var(--app-surface-rgb-dark, 19, 27, 46), 0.62) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35) !important;
+}
 </style>

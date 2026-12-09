@@ -153,7 +153,69 @@
           </v-card-text>
         </v-card>
       </v-col>
+
+      <v-col cols="12" md="6" lg="3">
+        <v-card hover class="clickable-card" style="cursor: pointer;" @click="familyDialog = true">
+          <v-card-text>
+            <div class="d-flex align-center">
+              <v-icon size="40" color="cyan-darken-1" class="mr-4">mdi-home-heart</v-icon>
+              <div>
+                <div class="text-caption text-grey">Publishers Family</div>
+                <div class="text-h4 font-weight-bold">{{ stats.families }}</div>
+              </div>
+            </div>
+          </v-card-text>
+        </v-card>
+      </v-col>
     </v-row>
+
+    <!-- Publishers Family Breakdown Dialog -->
+    <v-dialog v-model="familyDialog" max-width="640px" scrollable>
+      <v-card class="rounded-xl overflow-hidden">
+        <v-card-title class="bg-cyan-darken-1 text-white pa-4 d-flex align-center justify-space-between">
+          <div class="d-flex align-center">
+            <v-icon class="mr-2">mdi-home-heart</v-icon>
+            <span class="font-weight-bold">Publishers Family ({{ stats.families }})</span>
+          </div>
+          <v-btn icon="mdi-close" variant="text" color="white" size="small" @click="familyDialog = false" />
+        </v-card-title>
+        <v-card-text class="pa-4" style="max-height: 70vh;">
+          <v-text-field
+            v-model="familySearch"
+            label="Search family or member..."
+            prepend-inner-icon="mdi-magnify"
+            variant="outlined"
+            density="compact"
+            clearable
+            hide-details
+            class="mb-4"
+          />
+          <v-list v-if="filteredFamilies.length > 0" lines="two" class="bg-transparent">
+            <v-list-item
+              v-for="fam in filteredFamilies"
+              :key="fam.name"
+              class="mb-2 rounded-lg border"
+            >
+              <template v-slot:prepend>
+                <v-avatar color="cyan-darken-1" variant="tonal">
+                  <span class="font-weight-bold">{{ fam.count }}</span>
+                </v-avatar>
+              </template>
+              <v-list-item-title class="font-weight-bold">{{ fam.name }}</v-list-item-title>
+              <v-list-item-subtitle>{{ fam.members.join(' • ') }}</v-list-item-subtitle>
+              <template v-slot:append>
+                <v-chip size="small" color="cyan-darken-1" variant="tonal">
+                  {{ fam.count }} {{ fam.count === 1 ? 'member' : 'members' }}
+                </v-chip>
+              </template>
+            </v-list-item>
+          </v-list>
+          <div v-else class="text-center py-8 text-medium-emphasis">
+            No family records found.
+          </div>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
     
     <!-- Groups Breakdown -->
     <v-row v-if="groupStats.length > 0">
@@ -193,7 +255,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { collection, getDocs } from 'firebase/firestore'
 import { db } from '@/config/firebase'
@@ -228,10 +290,23 @@ const stats = ref({
   adults: 0,
   youngsters: 0,
   teenagers: 0,
-  children: 0
+  children: 0,
+  families: 0
 })
 
 const groupStats = ref([])
+const familyStats = ref([])
+const familyDialog = ref(false)
+const familySearch = ref('')
+
+const filteredFamilies = computed(() => {
+  const q = (familySearch.value || '').trim().toLowerCase()
+  if (!q) return familyStats.value
+  return familyStats.value.filter(f =>
+    f.name.toLowerCase().includes(q) ||
+    f.members.some(m => m.toLowerCase().includes(q))
+  )
+})
 
 const loadStats = async () => {
   try {
@@ -286,6 +361,22 @@ const loadStats = async () => {
     }))
     
     stats.value.totalGroups = groups.length
+
+    // Calculate families breakdown (based on Family column in Publishers List)
+    const familyMap = new Map()
+    publishers.forEach(p => {
+      const famRaw = (p.family || '').trim()
+      if (!famRaw) return
+      const key = famRaw.toLowerCase()
+      if (!familyMap.has(key)) {
+        familyMap.set(key, { name: famRaw, count: 0, members: [] })
+      }
+      const entry = familyMap.get(key)
+      entry.count++
+      if (p.name) entry.members.push(p.name)
+    })
+    familyStats.value = Array.from(familyMap.values()).sort((a, b) => a.name.localeCompare(b.name))
+    stats.value.families = familyStats.value.length
     
     // Calculate publishers per group
     groupStats.value = groups.map(group => {

@@ -552,6 +552,21 @@
                   </div>
                 </div>
 
+                <!-- Glass / Translucent Blur Toggle -->
+                <div class="mt-4 pt-3 border-t d-flex align-center justify-space-between">
+                  <div>
+                    <div class="text-body-2 font-weight-medium">Translucent Blur Effect (Glassmorphism)</div>
+                    <div class="text-caption text-medium-emphasis">Frosted-glass backdrop blur on cards, app bar, drawer, and dialogs</div>
+                  </div>
+                  <v-switch
+                    v-model="themeConfig[selectedThemeMode].glass"
+                    color="primary"
+                    hide-details
+                    inset
+                    @update:model-value="onColorChange"
+                  />
+                </div>
+
                 <!-- Presets -->
                 <div class="mt-4 pt-3 border-t">
                   <div class="text-caption font-weight-bold text-medium-emphasis mb-2">QUICK PALETTE PRESETS</div>
@@ -568,6 +583,7 @@
                         class="d-inline-block rounded-circle mr-2"
                         :style="{ width: '10px', height: '10px', background: preset[selectedThemeMode].primary }"
                       ></span>
+                      <v-icon v-if="preset[selectedThemeMode]?.glass" size="14" class="mr-1" color="primary">mdi-blur</v-icon>
                       {{ preset.name }}
                     </v-btn>
                   </div>
@@ -629,7 +645,11 @@
               <div
                 class="pa-4"
                 :style="{
-                  background: activeThemeColors.background,
+                  background: activeThemeColors.glass
+                    ? (selectedThemeMode === 'dark'
+                        ? `radial-gradient(circle at 15% 20%, ${activeThemeColors.primary}44, transparent 50%), radial-gradient(circle at 85% 80%, ${activeThemeColors.secondary}33, transparent 50%), ${activeThemeColors.background}`
+                        : `radial-gradient(circle at 15% 20%, ${activeThemeColors.primary}33, transparent 50%), radial-gradient(circle at 85% 80%, ${activeThemeColors.secondary}26, transparent 50%), ${activeThemeColors.background}`)
+                    : activeThemeColors.background,
                   transition: 'background 0.3s ease'
                 }"
               >
@@ -637,8 +657,14 @@
                 <div
                   class="pa-4 rounded-xl elevation-2 mb-4"
                   :style="{
-                    background: activeThemeColors.surface,
-                    border: '1px solid rgba(128,128,128,0.18)',
+                    background: activeThemeColors.glass
+                      ? (selectedThemeMode === 'dark' ? 'rgba(19, 27, 46, 0.62)' : 'rgba(255, 255, 255, 0.65)')
+                      : activeThemeColors.surface,
+                    backdropFilter: activeThemeColors.glass ? 'blur(16px) saturate(165%)' : 'none',
+                    WebkitBackdropFilter: activeThemeColors.glass ? 'blur(16px) saturate(165%)' : 'none',
+                    border: activeThemeColors.glass
+                      ? (selectedThemeMode === 'dark' ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid rgba(255, 255, 255, 0.65)')
+                      : '1px solid rgba(128,128,128,0.18)',
                     transition: 'all 0.3s ease'
                   }"
                 >
@@ -1952,7 +1978,8 @@ const themePresets = [
       background: '#F0F2F5',
       surface: '#FFFFFF',
       text: '#1E293B',
-      subtext: '#64748B'
+      subtext: '#64748B',
+      glass: false
     },
     dark: {
       primary: '#818CF8',
@@ -1961,7 +1988,54 @@ const themePresets = [
       background: '#0F0D1A',
       surface: '#1E1B2E',
       text: '#E2E8F0',
-      subtext: '#94A3B8'
+      subtext: '#94A3B8',
+      glass: false
+    }
+  },
+  {
+    name: 'Frosted Glass (Blur)',
+    light: {
+      primary: '#4F46E5',
+      secondary: '#0EA5E9',
+      accent: '#F59E0B',
+      background: '#E8EEF7',
+      surface: '#FFFFFF',
+      text: '#0F172A',
+      subtext: '#475569',
+      glass: true
+    },
+    dark: {
+      primary: '#60A5FA',
+      secondary: '#A78BFA',
+      accent: '#FBBF24',
+      background: '#090D16',
+      surface: '#131B2E',
+      text: '#F1F5F9',
+      subtext: '#94A3B8',
+      glass: true
+    }
+  },
+  {
+    name: 'Emerald Glass (Blur)',
+    light: {
+      primary: '#0D9488',
+      secondary: '#10B981',
+      accent: '#F59E0B',
+      background: '#E6F4F1',
+      surface: '#FFFFFF',
+      text: '#0F172A',
+      subtext: '#475569',
+      glass: true
+    },
+    dark: {
+      primary: '#2DD4BF',
+      secondary: '#34D399',
+      accent: '#FACC15',
+      background: '#061512',
+      surface: '#0E2923',
+      text: '#F1F5F9',
+      subtext: '#94A3B8',
+      glass: true
     }
   },
   {
@@ -1973,7 +2047,8 @@ const themePresets = [
       background: '#F0FDF4',
       surface: '#FFFFFF',
       text: '#0F172A',
-      subtext: '#475569'
+      subtext: '#475569',
+      glass: false
     },
     dark: {
       primary: '#2DD4BF',
@@ -1982,7 +2057,8 @@ const themePresets = [
       background: '#061A14',
       surface: '#0E2E24',
       text: '#F1F5F9',
-      subtext: '#94A3B8'
+      subtext: '#94A3B8',
+      glass: false
     }
   },
   {
@@ -1994,7 +2070,8 @@ const themePresets = [
       background: '#F8FAFC',
       surface: '#FFFFFF',
       text: '#1E293B',
-      subtext: '#64748B'
+      subtext: '#64748B',
+      glass: false
     },
     dark: {
       primary: '#3B82F6',
@@ -2003,7 +2080,8 @@ const themePresets = [
       background: '#0B1120',
       surface: '#1E293B',
       text: '#F8FAFC',
-      subtext: '#94A3B8'
+      subtext: '#94A3B8',
+      glass: false
     }
   },
   {
@@ -2015,7 +2093,8 @@ const themePresets = [
       background: '#FAF5FF',
       surface: '#FFFFFF',
       text: '#1F2937',
-      subtext: '#6B7280'
+      subtext: '#6B7280',
+      glass: false
     },
     dark: {
       primary: '#A78BFA',
@@ -2024,7 +2103,8 @@ const themePresets = [
       background: '#150A26',
       surface: '#24143D',
       text: '#F9FAFB',
-      subtext: '#9CA3AF'
+      subtext: '#9CA3AF',
+      glass: false
     }
   }
 ]
