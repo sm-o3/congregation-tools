@@ -146,12 +146,14 @@
               <v-col cols="12" sm="6" md="7" class="d-flex align-center justify-end flex-wrap ga-3">
                 <v-select
                   v-model="selectedServiceYear"
-                  :items="serviceYears"
+                  :items="serviceYearOptions"
+                  item-title="label"
+                  item-value="year"
                   label="Service Year"
                   variant="outlined"
                   density="comfortable"
                   hide-details
-                  style="max-width: 160px;"
+                  style="max-width: 180px;"
                 />
 
                 <v-btn
@@ -359,7 +361,10 @@ const currentMonth = new Date().getMonth()
 const defaultSY = currentMonth >= 8 ? currentYear + 1 : currentYear
 
 const selectedServiceYear = ref(defaultSY)
-const serviceYears = Array.from({ length: 10 }, (_, i) => 2024 + i)
+const serviceYearOptions = Array.from({ length: 12 }, (_, i) => {
+  const y = 2024 + i
+  return { label: `${y - 1}–${y}`, year: y }
+})
 
 const monthsNames = [
   'January', 'February', 'March', 'April', 'May', 'June',

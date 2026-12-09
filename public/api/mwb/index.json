@@ -1,6 +1,20 @@
 {
   "issues": [
     {
+      "year": 2025,
+      "issue_month": 9,
+      "languages": [
+        "TL"
+      ]
+    },
+    {
+      "year": 2025,
+      "issue_month": 11,
+      "languages": [
+        "TL"
+      ]
+    },
+    {
       "year": 2026,
       "issue_month": 1,
       "languages": [
