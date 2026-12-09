@@ -93,6 +93,19 @@ function copyDirPreserveConfig(src, dest) {
     }
 }
 
+function getEnvProjectId() {
+    const envPath = path.join(ROOT_DIR, '.env');
+    if (!fs.existsSync(envPath)) return null;
+    try {
+        const content = fs.readFileSync(envPath, 'utf8');
+        const match = content.match(/^\s*VITE_FIREBASE_PROJECT_ID\s*=\s*(.+)\s*$/m);
+        if (match && match[1]) {
+            return match[1].trim().replace(/^["']|["']$/g, '');
+        }
+    } catch (e) {}
+    return null;
+}
+
 async function main() {
     const rl = readline.createInterface({ input, output });
 
@@ -188,11 +201,37 @@ async function main() {
     const deployAns = await rl.question(`${colors.bright}Deploy updated version to Firebase Hosting now? [y/N]: ${colors.reset}`);
     if (deployAns.trim().toLowerCase().startsWith('y')) {
         log('\nBuilding updated web bundle...', colors.cyan);
-        runCommand(`${npmCmd} run build`);
+        const buildRes = runCommand(`${npmCmd} run build`);
 
-        log('Deploying to Firebase Hosting...', colors.cyan);
-        runCommand('npx -y firebase-tools deploy --only hosting');
-        log('\n[OK] Hosting redeployment complete!', colors.green);
+        if (buildRes === null) {
+            log('\n[ERROR] Build failed. Skipping Firebase Hosting deployment.', colors.red);
+        } else {
+            const projectId = getEnvProjectId();
+            const projectFlag = projectId ? ` --project "${projectId}"` : '';
+            log(`Deploying to Firebase Hosting${projectId ? ` (project: ${projectId})` : ''}...`, colors.cyan);
+            const deployRes = runCommand(`npx -y firebase-tools deploy --only hosting${projectFlag}`);
+
+            if (deployRes !== null) {
+                log('\n[OK] Hosting redeployment complete!', colors.green);
+            } else {
+                log('\n[ERROR] Firebase Hosting deployment failed.', colors.red);
+                log('Possible causes:', colors.yellow);
+                log('  1. You are not logged into Firebase CLI (or logged into a different Google account).', colors.white);
+                log('  2. Your account lacks permission on the Firebase project, or Firebase Hosting API is not enabled.', colors.white);
+                const loginAns = await rl.question(`\n${colors.bright}Run "firebase login --reauth" and retry deployment now? [y/N]: ${colors.reset}`);
+                if (loginAns.trim().toLowerCase().startsWith('y')) {
+                    const loginRes = runCommand('npx -y firebase-tools login --reauth');
+                    if (loginRes !== null) {
+                        const retryRes = runCommand(`npx -y firebase-tools deploy --only hosting${projectFlag}`);
+                        if (retryRes !== null) {
+                            log('\n[OK] Hosting redeployment complete!', colors.green);
+                        } else {
+                            log('\n[ERROR] Hosting redeployment still failed. Please check your Firebase Console permissions.', colors.red);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // Prompt to start local dev server
