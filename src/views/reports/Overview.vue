@@ -83,82 +83,98 @@
     <v-row>
       <!-- Total Publishers -->
       <v-col cols="6" sm="6" md="3">
-        <v-card hover class="clickable-card stat-card" color="primary" variant="tonal" @click="navigateToReports({ status: 'all' })">
-          <v-card-text class="pa-2 pa-sm-4">
-            <div class="d-flex align-center justify-space-between flex-wrap ga-1">
-              <div class="d-flex align-center">
-                <v-icon size="28" class="mr-2" color="primary">mdi-account-group</v-icon>
-                <div>
-                  <div class="text-caption text-primary font-weight-medium text-truncate">Total Publishers</div>
-                  <div class="text-h5 text-sm-h4 font-weight-bold text-primary">{{ totalUniquePublishersCount }}</div>
+        <v-tooltip location="bottom" text="Includes Publishers - Active + Inactive and UPB">
+          <template v-slot:activator="{ props }">
+            <v-card v-bind="props" hover class="clickable-card stat-card" color="primary" variant="tonal" @click="navigateToReports({ status: 'all' })">
+              <v-card-text class="pa-2 pa-sm-4">
+                <div class="d-flex align-center justify-space-between flex-wrap ga-1">
+                  <div class="d-flex align-center">
+                    <v-icon size="28" class="mr-2" color="primary">mdi-account-group</v-icon>
+                    <div>
+                      <div class="text-caption text-primary font-weight-medium text-truncate">Total Publishers</div>
+                      <div class="text-h5 text-sm-h4 font-weight-bold text-primary">{{ totalUniquePublishersCount }}</div>
+                    </div>
+                  </div>
+                  <v-chip color="primary" variant="flat" size="x-small" class="mt-1 mt-sm-0">
+                    All Records
+                  </v-chip>
                 </div>
-              </div>
-              <v-chip color="primary" variant="flat" size="x-small" class="mt-1 mt-sm-0">
-                All Records
-              </v-chip>
-            </div>
-          </v-card-text>
-        </v-card>
+              </v-card-text>
+            </v-card>
+          </template>
+        </v-tooltip>
       </v-col>
 
       <!-- All Active Publishers -->
       <v-col cols="6" sm="6" md="3">
-        <v-card hover class="clickable-card stat-card" color="indigo" variant="tonal" @click="navigateToReports({ status: 'active' })">
-          <v-card-text class="pa-2 pa-sm-4">
-            <div class="d-flex align-center justify-space-between flex-wrap ga-1">
-              <div class="d-flex align-center">
-                <v-icon size="28" class="mr-2" color="indigo">mdi-account-check</v-icon>
-                <div>
-                  <div class="text-caption text-indigo font-weight-medium text-truncate">All Active Publishers</div>
-                  <div class="text-h5 text-sm-h4 font-weight-bold text-indigo">{{ activePublishersCount }}</div>
+        <v-tooltip location="bottom" text="All Active Publishers are not Inactive">
+          <template v-slot:activator="{ props }">
+            <v-card v-bind="props" hover class="clickable-card stat-card" color="indigo" variant="tonal" @click="navigateToReports({ status: 'active' })">
+              <v-card-text class="pa-2 pa-sm-4">
+                <div class="d-flex align-center justify-space-between flex-wrap ga-1">
+                  <div class="d-flex align-center">
+                    <v-icon size="28" class="mr-2" color="indigo">mdi-account-check</v-icon>
+                    <div>
+                      <div class="text-caption text-indigo font-weight-medium text-truncate">All Active Publishers</div>
+                      <div class="text-h5 text-sm-h4 font-weight-bold text-indigo">{{ activePublishersCount }}</div>
+                    </div>
+                  </div>
+                  <v-chip color="indigo" variant="flat" size="x-small" class="mt-1 mt-sm-0">
+                    Eligible
+                  </v-chip>
                 </div>
-              </div>
-              <v-chip color="indigo" variant="flat" size="x-small" class="mt-1 mt-sm-0">
-                Eligible
-              </v-chip>
-            </div>
-          </v-card-text>
-        </v-card>
+              </v-card-text>
+            </v-card>
+          </template>
+        </v-tooltip>
       </v-col>
 
       <!-- All Inactive Publishers -->
       <v-col cols="6" sm="6" md="3">
-        <v-card hover class="clickable-card stat-card" color="warning" variant="tonal" @click="navigateToReports({ status: 'inactive' })">
-          <v-card-text class="pa-2 pa-sm-4">
-            <div class="d-flex align-center justify-space-between flex-wrap ga-1">
-              <div class="d-flex align-center">
-                <v-icon size="28" class="mr-2" color="warning">mdi-account-off</v-icon>
-                <div>
-                  <div class="text-caption text-warning font-weight-medium text-truncate">All Inactive Publishers</div>
-                  <div class="text-h5 text-sm-h4 font-weight-bold text-warning">{{ inactivePublishersCount }}</div>
+        <v-tooltip location="bottom" text="Not Reported in Last 6 Months">
+          <template v-slot:activator="{ props }">
+            <v-card v-bind="props" hover class="clickable-card stat-card" color="warning" variant="tonal" @click="navigateToReports({ status: 'inactive' })">
+              <v-card-text class="pa-2 pa-sm-4">
+                <div class="d-flex align-center justify-space-between flex-wrap ga-1">
+                  <div class="d-flex align-center">
+                    <v-icon size="28" class="mr-2" color="warning">mdi-account-off</v-icon>
+                    <div>
+                      <div class="text-caption text-warning font-weight-medium text-truncate">All Inactive Publishers</div>
+                      <div class="text-h5 text-sm-h4 font-weight-bold text-warning">{{ inactivePublishersCount }}</div>
+                    </div>
+                  </div>
+                  <v-chip color="warning" variant="flat" size="x-small" class="mt-1 mt-sm-0">
+                    Inactive
+                  </v-chip>
                 </div>
-              </div>
-              <v-chip color="warning" variant="flat" size="x-small" class="mt-1 mt-sm-0">
-                Inactive
-              </v-chip>
-            </div>
-          </v-card-text>
-        </v-card>
+              </v-card-text>
+            </v-card>
+          </template>
+        </v-tooltip>
       </v-col>
 
       <!-- Not Yet Reported -->
       <v-col cols="6" sm="6" md="3">
-        <v-card hover class="clickable-card stat-card" color="error" variant="tonal" @click="notReportedDialog = true">
-          <v-card-text class="pa-2 pa-sm-4">
-            <div class="d-flex align-center justify-space-between flex-wrap ga-1">
-              <div class="d-flex align-center">
-                <v-icon size="28" class="mr-2" color="error">mdi-alert-circle-outline</v-icon>
-                <div>
-                  <div class="text-caption text-error font-weight-medium text-truncate">Not Yet Reported</div>
-                  <div class="text-h5 text-sm-h4 font-weight-bold text-error">{{ stats.notYetReported }}</div>
+        <v-tooltip location="bottom" text="Active publishers who have not yet reported for the selected month">
+          <template v-slot:activator="{ props }">
+            <v-card v-bind="props" hover class="clickable-card stat-card" color="error" variant="tonal" @click="notReportedDialog = true">
+              <v-card-text class="pa-2 pa-sm-4">
+                <div class="d-flex align-center justify-space-between flex-wrap ga-1">
+                  <div class="d-flex align-center">
+                    <v-icon size="28" class="mr-2" color="error">mdi-alert-circle-outline</v-icon>
+                    <div>
+                      <div class="text-caption text-error font-weight-medium text-truncate">Not Yet Reported</div>
+                      <div class="text-h5 text-sm-h4 font-weight-bold text-error">{{ stats.notYetReported }}</div>
+                    </div>
+                  </div>
+                  <v-chip color="error" variant="flat" size="x-small" class="mt-1 mt-sm-0">
+                    of {{ stats.totalPublishers }} active
+                  </v-chip>
                 </div>
-              </div>
-              <v-chip color="error" variant="flat" size="x-small" class="mt-1 mt-sm-0">
-                of {{ stats.totalPublishers }} active
-              </v-chip>
-            </div>
-          </v-card-text>
-        </v-card>
+              </v-card-text>
+            </v-card>
+          </template>
+        </v-tooltip>
       </v-col>
     </v-row>
 

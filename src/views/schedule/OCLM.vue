@@ -303,7 +303,7 @@ const hideWorkbooks = computed(() => isRestrictedViewer.value || (authStore.isEd
 const getInitialTab = () => {
   if (isRestrictedViewer.value || isEditorPublisher.value) return 'schedule'
   if (isEditorMS.value) return 'overview'
-  return 'workbooks'
+  return 'schedule'
 }
 
 const activeTab = ref(getInitialTab())
