@@ -44,6 +44,9 @@ function runCommand(cmd, options = {}) {
     try {
         return execSync(cmd, { cwd: ROOT_DIR, stdio: 'inherit', ...options });
     } catch (err) {
+        if (err && err.message) {
+            log(`[!] Command failed (${cmd}): ${err.message}`, colors.dim);
+        }
         return null;
     }
 }
