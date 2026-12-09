@@ -42,12 +42,13 @@ function header(title) {
 
 function runCommand(cmd, options = {}) {
     try {
-        return execSync(cmd, { cwd: ROOT_DIR, stdio: 'inherit', ...options });
+        execSync(cmd, { cwd: ROOT_DIR, stdio: 'inherit', ...options });
+        return true;
     } catch (err) {
         if (err && err.message) {
             log(`[!] Command failed (${cmd}): ${err.message}`, colors.dim);
         }
-        return null;
+        return false;
     }
 }
 
@@ -138,7 +139,7 @@ async function main() {
             runCommandSilent('git stash pop');
         }
 
-        if (pullResult !== null) {
+        if (pullResult) {
             log('\n[OK] Git update completed successfully!', colors.green);
             updatedViaGit = true;
         } else {
@@ -206,7 +207,7 @@ async function main() {
         log('\nBuilding updated web bundle...', colors.cyan);
         const buildRes = runCommand(`${npmCmd} run build`);
 
-        if (buildRes === null) {
+        if (!buildRes) {
             log('\n[ERROR] Build failed. Skipping Firebase Hosting deployment.', colors.red);
         } else {
             const projectId = getEnvProjectId();
@@ -214,7 +215,7 @@ async function main() {
             log(`Deploying to Firebase Hosting${projectId ? ` (project: ${projectId})` : ''}...`, colors.cyan);
             const deployRes = runCommand(`npx -y firebase-tools deploy --only hosting${projectFlag}`);
 
-            if (deployRes !== null) {
+            if (deployRes) {
                 log('\n[OK] Hosting redeployment complete!', colors.green);
             } else {
                 log('\n[ERROR] Firebase Hosting deployment failed.', colors.red);
@@ -224,9 +225,9 @@ async function main() {
                 const loginAns = await rl.question(`\n${colors.bright}Run "firebase login --reauth" and retry deployment now? [y/N]: ${colors.reset}`);
                 if (loginAns.trim().toLowerCase().startsWith('y')) {
                     const loginRes = runCommand('npx -y firebase-tools login --reauth');
-                    if (loginRes !== null) {
+                    if (loginRes) {
                         const retryRes = runCommand(`npx -y firebase-tools deploy --only hosting${projectFlag}`);
-                        if (retryRes !== null) {
+                        if (retryRes) {
                             log('\n[OK] Hosting redeployment complete!', colors.green);
                         } else {
                             log('\n[ERROR] Hosting redeployment still failed. Please check your Firebase Console permissions.', colors.red);
