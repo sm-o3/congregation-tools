@@ -98,6 +98,7 @@
           :use-auxiliary-classroom="useAuxiliaryClassroom"
           :assignments="currentScheduleAssignments"
           :editable="false"
+          :language="oclmLanguage"
         />
 
         <v-card v-else variant="outlined" class="rounded-xl pa-8 text-center bg-surface">
@@ -116,6 +117,7 @@
         <OCLMGenerator
           :congregation-name="authStore.congregationName"
           :use-auxiliary-classroom="useAuxiliaryClassroom"
+          :language="oclmLanguage"
           :parse-week-start-key="parseTamilWeekStartKey"
           :compute-week-timings="computeWeekTimings"
           @schedule-generated="handleScheduleGenerated"
@@ -255,6 +257,7 @@
                     :congregation-name="authStore.congregationName"
                     :use-auxiliary-classroom="useAuxiliaryClassroom"
                     :editable="false"
+                    :language="oclmLanguage"
                   />
 
                   <v-card v-else variant="outlined" class="rounded-lg pa-6 text-center bg-surface">
@@ -288,12 +291,15 @@ import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firesto
 import { db } from '@/config/firebase'
 import { useAuthStore } from '@/stores/auth'
 import { getMwbIndex, getMwbSchedule, getBimonthlyIssueMonth } from '@/utils/mwb'
+import { parseOclmWeekStartKey } from '@/utils/oclmI18n'
 import { downloadS140Docx } from '@/utils/s140Docx'
 import S140WeekCard from '@/components/schedule/S140WeekCard.vue'
 import OCLMGenerator from '@/components/schedule/OCLMGenerator.vue'
 import OCLMOverview from '@/components/schedule/OCLMOverview.vue'
 
 const authStore = useAuthStore()
+const oclmLanguage = computed(() => authStore.oclmLanguage || 'TL')
+
 const isEditorPublisher = computed(() => authStore.isEditor && authStore.isPublisher)
 const isEditorMS = computed(() => authStore.isEditor && authStore.isMS)
 const isRestrictedViewer = computed(() => authStore.isViewer && !authStore.isCircuitOverseer)
@@ -399,20 +405,7 @@ const toLocalYmd = (date) => {
 }
 
 const parseTamilWeekStartKey = (weekTitle, issueYear, issueMonth) => {
-  if (!weekTitle) return null
-  for (const [tMonth, mIdx] of Object.entries(tamilMonthsMap)) {
-    if (weekTitle.startsWith(tMonth)) {
-      const rest = weekTitle.slice(tMonth.length).trim()
-      const dayMatch = rest.match(/^(\d+)/)
-      if (!dayMatch) return null
-      const day = Number(dayMatch[1])
-      let year = issueYear
-      if (issueMonth === 11 && mIdx === 0) year = issueYear + 1
-      else if (issueMonth === 1 && mIdx === 11) year = issueYear - 1
-      return toLocalYmd(new Date(year, mIdx, day))
-    }
-  }
-  return null
+  return parseOclmWeekStartKey(weekTitle, issueYear, issueMonth)
 }
 
 const parseStartMinutes = (timeStr) => {
@@ -510,13 +503,14 @@ const getServiceYearIssues = (endYear) => {
 const loadServiceYearWorkbooks = async ({ forceRefresh = false } = {}) => {
   loadingWorkbooks.value = true
   try {
+    const lang = oclmLanguage.value
     const pairs = getServiceYearIssues(selectedServiceYear.value)
     const CACHE_PREFIX = 'mwb_schedule_v3'
 
     // Check which issues are missing from localStorage (unless forceRefresh)
     const missingOrForced = pairs.filter(({ year, issueMonth }) => {
       if (forceRefresh) return true
-      const cacheKey = `${CACHE_PREFIX}:${year}:${String(issueMonth).padStart(2, '0')}:TL`
+      const cacheKey = `${CACHE_PREFIX}:${year}:${String(issueMonth).padStart(2, '0')}:${lang}`
       const raw = localStorage.getItem(cacheKey)
       if (raw) {
         try {
@@ -531,7 +525,7 @@ const loadServiceYearWorkbooks = async ({ forceRefresh = false } = {}) => {
 
     if (missingOrForced.length === 0) return
 
-    // Fetch index once (or on forceRefresh) so we only request available TL issues
+    // Fetch index once (or on forceRefresh) so we only request available issues for selected language
     if (!cachedIndex || forceRefresh) {
       try {
         cachedIndex = await getMwbIndex()
@@ -544,12 +538,12 @@ const loadServiceYearWorkbooks = async ({ forceRefresh = false } = {}) => {
     for (const { year, issueMonth } of missingOrForced) {
       if (cachedIndex) {
         const entry = cachedIndex.issues.find(
-          (i) => i.year === year && i.issue_month === issueMonth && i.languages.includes('TL')
+          (i) => i.year === year && i.issue_month === issueMonth && i.languages.includes(lang)
         )
         if (!entry) continue
       }
       try {
-        const issue = await getMwbSchedule(year, issueMonth, 'TL', { forceRefresh })
+        const issue = await getMwbSchedule(year, issueMonth, lang, { forceRefresh })
         ingestIssueIntoMap(issue)
         fetchedCount++
       } catch {
@@ -560,8 +554,8 @@ const loadServiceYearWorkbooks = async ({ forceRefresh = false } = {}) => {
     if (forceRefresh) {
       syncMessageType.value = 'success'
       syncMessage.value = fetchedCount > 0
-        ? `Synced ${fetchedCount} Tamil workbook issue(s) for Service Year ${selectedServiceYear.value - 1}-${selectedServiceYear.value}.`
-        : 'All available Tamil workbooks are up to date.'
+        ? `Synced ${fetchedCount} (${lang}) workbook issue(s) for Service Year ${selectedServiceYear.value - 1}-${selectedServiceYear.value}.`
+        : `All available (${lang}) workbooks are up to date.`
     }
   } finally {
     loadingWorkbooks.value = false
@@ -758,7 +752,7 @@ const ensureScheduleMonthWorkbook = async () => {
   const { weekId, year, month } = scheduleWeekInfo.value
   if (workbookWeeksMap.value[weekId]) return
   try {
-    const issue = await getMwbSchedule(year, month, 'TL', { forceRefresh: false })
+    const issue = await getMwbSchedule(year, month, oclmLanguage.value, { forceRefresh: false })
     ingestIssueIntoMap(issue)
   } catch {
     // Ignore if unavailable for that month
@@ -822,7 +816,7 @@ const exportIssueS140 = async () => {
   exportingDocx.value = true
   try {
     const { year, month } = scheduleWeekInfo.value
-    const issue = await getMwbSchedule(year, month, 'TL', { forceRefresh: false })
+    const issue = await getMwbSchedule(year, month, oclmLanguage.value, { forceRefresh: false })
     const weeks = issue.weeks.map((wb, wIdx) => {
       const weekId = parseTamilWeekStartKey(wb.week_title, issue.year, issue.issue_month) || `${issue.year}-${String(issue.issue_month).padStart(2, '0')}-w${wIdx + 1}`
       return {
@@ -836,7 +830,8 @@ const exportIssueS140 = async () => {
       issueTitle: issue.title || `${issue.year}-${String(issue.issue_month).padStart(2, '0')}`,
       congregationName: authStore.congregationName,
       weeks,
-      useAuxiliaryClassroom: useAuxiliaryClassroom.value
+      useAuxiliaryClassroom: useAuxiliaryClassroom.value,
+      language: oclmLanguage.value
     })
   } catch (err) {
     console.error('Error exporting S-140 docx:', err)
@@ -845,6 +840,12 @@ const exportIssueS140 = async () => {
     exportingDocx.value = false
   }
 }
+
+watch(oclmLanguage, () => {
+  workbookWeeksMap.value = {}
+  loadServiceYearWorkbooks()
+  ensureScheduleMonthWorkbook()
+})
 
 watch(scheduleWeekInfo, () => {
   ensureScheduleMonthWorkbook()

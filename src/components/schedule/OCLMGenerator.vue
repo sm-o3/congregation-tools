@@ -127,6 +127,7 @@
                 :assignments="item.assignments"
                 :editable="true"
                 :publishers="activePublishers"
+                :language="language"
               />
             </v-expansion-panel-text>
           </v-expansion-panel>
@@ -246,12 +247,14 @@ import { collection, query, where, getDocs, doc, setDoc, serverTimestamp } from 
 import { db } from '@/config/firebase'
 import { useAuthStore } from '@/stores/auth'
 import { getMwbIndex, getMwbSchedule } from '@/utils/mwb'
+import { getIssueMonthLabel } from '@/utils/oclmI18n'
 import { logActivity } from '@/utils/logging'
 import S140WeekCard from './S140WeekCard.vue'
 
 const props = defineProps({
   congregationName: { type: String, default: '' },
   useAuxiliaryClassroom: { type: Boolean, default: false },
+  language: { type: String, default: 'TL' },
   parseWeekStartKey: { type: Function, required: true },
   computeWeekTimings: { type: Function, required: true }
 })
@@ -312,7 +315,7 @@ const filteredIssueOptions = computed(() => {
   return slots.map(slot => {
     const key = `${slot.year}-${String(slot.issueMonth).padStart(2, '0')}`
     const available = allIssues.value.some(i => i.key === key)
-    const baseLabel = tamilIssueMonthNames[slot.issueMonth] || `Month ${slot.issueMonth}`
+    const baseLabel = getIssueMonthLabel(slot.issueMonth, props.language)
     return {
       key,
       year: slot.year,
@@ -365,7 +368,7 @@ const openSkipWeeksDialog = async () => {
   if (!selectedOpt) return
   loadingCalendarWeeks.value = true
   try {
-    const issue = await getMwbSchedule(selectedOpt.year, selectedOpt.issueMonth, 'TL')
+    const issue = await getMwbSchedule(selectedOpt.year, selectedOpt.issueMonth, props.language || 'TL')
     issueWeeksForCalendar.value = (issue.weeks || []).map((wb, wIdx) => {
       const weekId = props.parseWeekStartKey(wb.week_title, issue.year, issue.issue_month) || `${issue.year}-${String(issue.issue_month).padStart(2, '0')}-w${wIdx + 1}`
       return {
@@ -428,7 +431,7 @@ const calendarMonths = computed(() => {
 
 const draftIssueTitle = computed(() => {
   if (!draftIssueMeta.value) return ''
-  const mLabel = tamilIssueMonthNames[draftIssueMeta.value.issueMonth] || ''
+  const mLabel = getIssueMonthLabel(draftIssueMeta.value.issueMonth, props.language)
   return `${mLabel} ${draftIssueMeta.value.year}`.trim()
 })
 
@@ -442,7 +445,7 @@ const loadIssuesAndPublishers = async () => {
     ])
 
     allIssues.value = (indexData.issues || [])
-      .filter(i => Array.isArray(i.languages) && i.languages.includes('TL'))
+      .filter(i => Array.isArray(i.languages) && i.languages.includes(props.language || 'TL'))
       .sort((a, b) => (a.year - b.year) || (a.issue_month - b.issue_month))
       .map(i => ({
         key: `${i.year}-${String(i.issue_month).padStart(2, '0')}`,
@@ -544,7 +547,7 @@ const autoAssignIssue = async () => {
 
   generating.value = true
   try {
-    const issue = await getMwbSchedule(selectedOpt.year, selectedOpt.issueMonth, 'TL')
+    const issue = await getMwbSchedule(selectedOpt.year, selectedOpt.issueMonth, props.language || 'TL')
     const pubs = activePublishers.value
 
     const elders = pubs.filter(p => p.role === 'Elder')
@@ -824,6 +827,10 @@ const saveSchedule = async () => {
     saving.value = false
   }
 }
+
+watch(() => props.language, () => {
+  loadIssuesAndPublishers()
+})
 
 onMounted(() => {
   loadIssuesAndPublishers()

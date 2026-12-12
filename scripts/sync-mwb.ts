@@ -12,7 +12,7 @@ import * as cheerio from "cheerio";
 import JSZip from "jszip";
 import initSqlJs from "sql.js";
 
-type MwbLanguage = "E" | "TL";
+type MwbLanguage = "E" | "TL" | "ML" | "KA" | "TU" | "HI";
 
 interface IssueMeta {
   language: MwbLanguage;
@@ -37,9 +37,9 @@ const SECTION_CLASSES: Record<string, "treasures" | "ministry" | "living"> = {
 };
 
 const BIMONTHLY_START_MONTHS = [1, 3, 5, 7, 9, 11];
-const DURATION_RE = /\((\d+)\s*(?:min\.|நிமி\.)\)/;
+const DURATION_RE = /\((\d+)\s*(?:min\.|நிமி\.|മിനി\.|ನಿಮಿಷ|నిమి\.|मि\.)\)/;
 const PART_TITLE_RE = /^(\d+)\.\s*(.+)$/;
-const SONG_RE = /(?:Song|பாட்டு)\s+(\d+)/;
+const SONG_RE = /(?:Song|பாட்டு|ഗീതം|ಗೀತೆ|పాట|गीत)\s+(\d+)/;
 
 function normalizeIssueMonth(month: number): number {
   return Math.floor((month - 1) / 2) * 2 + 1;
@@ -357,7 +357,7 @@ function parseArgs(argv: string[]) {
       const parsed: MwbLanguage[] = [];
       while (argv[i + 1] && !argv[i + 1].startsWith("--")) {
         const val = argv[++i];
-        if (val === "E" || val === "TL") parsed.push(val);
+        if (["E", "TL", "ML", "KA", "TU", "HI"].includes(val)) parsed.push(val as MwbLanguage);
       }
       if (parsed.length > 0) langs = parsed;
     }

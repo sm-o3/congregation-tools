@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { saveAs } from 'file-saver'
+import { getOclmLabels } from './oclmI18n'
 
 const escapeXml = (str) => {
   return String(str ?? '')
@@ -80,8 +81,10 @@ function buildWeekRowsXml({
   workbook,
   timings,
   assignments,
-  useAuxiliaryClassroom
+  useAuxiliaryClassroom,
+  language = 'TL'
 }) {
+  const labels = getOclmLabels(language)
   const totalCols = useAuxiliaryClassroom ? 5 : 4
   // Column widths summing to ~9630 dxa (A4 printable width)
   const wTime = 620
@@ -97,7 +100,7 @@ function buildWeekRowsXml({
   rows.push(`<w:tr>
     ${makeCell(makePara(''), { width: wTime, borderBottom: null })}
     ${makeCell(makePara(makeRun(`${workbook.week_title || ''}${workbook.bible_reading ? ' | ' + workbook.bible_reading : ''}`, { bold: true, size: 19, color: '1E293B' })), { width: wTitle, borderBottom: null })}
-    ${makeCell(makePara(makeRun('சேர்மன்:', { size: 16, color: '575A5D' }), { align: 'right' }), { width: wRole, borderBottom: null })}
+    ${makeCell(makePara(makeRun(labels.chairman, { size: 16, color: '575A5D' }), { align: 'right' }), { width: wRole, borderBottom: null })}
     ${makeCell(makePara(makeRun(a.chairman || '', { bold: true, size: 18 })), { width: wAux + wMain, gridSpan: useAuxiliaryClassroom ? 2 : 1, borderBottom: null })}
   </w:tr>`)
 
@@ -106,7 +109,7 @@ function buildWeekRowsXml({
     rows.push(`<w:tr>
       ${makeCell(makePara(''), { width: wTime, borderBottom: null })}
       ${makeCell(makePara(''), { width: wTitle, borderBottom: null })}
-      ${makeCell(makePara(makeRun('துணை வகுப்பின் ஆலோசகர்:', { size: 16, color: '575A5D' }), { align: 'right' }), { width: wRole, borderBottom: null })}
+      ${makeCell(makePara(makeRun(labels.auxCounselor, { size: 16, color: '575A5D' }), { align: 'right' }), { width: wRole, borderBottom: null })}
       ${makeCell(makePara(makeRun(a.auxCounselor || '', { bold: true, size: 18 })), { width: wAux + wMain, gridSpan: 2, borderBottom: null })}
     </w:tr>`)
   }
@@ -114,26 +117,27 @@ function buildWeekRowsXml({
   // Opening Song + Prayer
   rows.push(`<w:tr>
     ${makeCell(makePara(makeRun(timings?.openingSong || '0:00', { bold: true, size: 16, color: '575A5D' })), { width: wTime })}
-    ${makeCell(makePara(makeRun(`பாட்டு ${workbook.songs?.opening ?? '-'}`, { bold: true, size: 18 })), { width: wTitle })}
-    ${makeCell(makePara(makeRun('ஜெபம்:', { size: 16, color: '575A5D' }), { align: 'right' }), { width: wRole })}
+    ${makeCell(makePara(makeRun(`${labels.song} ${workbook.songs?.opening ?? '-'}`, { bold: true, size: 18 })), { width: wTitle })}
+    ${makeCell(makePara(makeRun(labels.prayer, { size: 16, color: '575A5D' }), { align: 'right' }), { width: wRole })}
     ${makeCell(makePara(makeRun(a.openingPrayer || '', { bold: true, size: 18 })), { width: wAux + wMain, gridSpan: useAuxiliaryClassroom ? 2 : 1 })}
   </w:tr>`)
 
   // Opening Comments
   rows.push(`<w:tr>
     ${makeCell(makePara(makeRun(timings?.openingComments || '0:05', { bold: true, size: 16, color: '575A5D' })), { width: wTime })}
-    ${makeCell(makePara(makeRun(`ஆரம்பக் குறிப்புகள் (${workbook.opening_comments_minutes ?? 1} நிமி.)`, { size: 18 })), { width: wTitle + wRole + wAux + wMain, gridSpan: totalCols - 1 })}
+    ${makeCell(makePara(makeRun(`${labels.openingComments} (${workbook.opening_comments_minutes ?? 1} ${labels.min})`, { size: 18 })), { width: wTitle + wRole + wAux + wMain, gridSpan: totalCols - 1 })}
   </w:tr>`)
 
-  // Section 1: Treasures (#575A5D)
+  // Section 1: Treasures (#575A5D) - banner limited to Time + Title columns
   rows.push(`<w:tr>
-    ${makeCell(makePara(makeRun(workbook.sections?.treasures?.title || 'பைபிளில் இருக்கும் புதையல்கள்', { bold: true, size: 18, color: 'FFFFFF' })), { width: wTime + wTitle + wRole, gridSpan: 3, fill: '575A5D', borderBottom: '575A5D', borderBottomSz: 6 })}
-    ${useAuxiliaryClassroom ? makeCell(makePara(makeRun('துணை வகுப்பு', { bold: true, size: 16, color: '575A5D' }), { align: 'center' }), { width: wAux, borderBottom: '575A5D', borderBottomSz: 6 }) : ''}
-    ${makeCell(makePara(makeRun('மெயின் ஹால்', { bold: true, size: 16, color: '575A5D' }), { align: 'center' }), { width: wMain, borderBottom: '575A5D', borderBottomSz: 6 })}
+    ${makeCell(makePara(makeRun(workbook.sections?.treasures?.title || labels.treasuresDefault, { bold: true, size: 18, color: 'FFFFFF' })), { width: wTime + wTitle, gridSpan: 2, fill: '575A5D', borderBottom: '575A5D', borderBottomSz: 6 })}
+    ${makeCell(makePara(''), { width: wRole, borderBottom: '575A5D', borderBottomSz: 6 })}
+    ${useAuxiliaryClassroom ? makeCell(makePara(makeRun(labels.auxHall, { bold: true, size: 16, color: '575A5D' }), { align: 'center' }), { width: wAux, borderBottom: '575A5D', borderBottomSz: 6 }) : ''}
+    ${makeCell(makePara(useAuxiliaryClassroom ? makeRun(labels.mainHall, { bold: true, size: 16, color: '575A5D' }) : '', { align: 'center' }), { width: wMain, borderBottom: '575A5D', borderBottomSz: 6 })}
   </w:tr>`)
 
   ;(workbook.sections?.treasures?.parts || []).forEach((part, idx) => {
-    const labelText = `${part.part_number !== null ? `${part.part_number}. ` : ''}${part.title}${part.duration_minutes ? ` (${part.duration_minutes} நிமி.)` : ''}`
+    const labelText = `${part.part_number !== null ? `${part.part_number}. ` : ''}${part.title}${part.duration_minutes ? ` (${part.duration_minutes} ${labels.min})` : ''}`
     const isReading = isTreasuresBibleReading(part, idx)
     let mainVal = ''
     let auxVal = ''
@@ -147,21 +151,22 @@ function buildWeekRowsXml({
     rows.push(`<w:tr>
       ${makeCell(makePara(makeRun(timings?.treasures?.[idx] || '0:00', { bold: true, size: 16, color: '575A5D' })), { width: wTime })}
       ${makeCell(makePara(makeRun(labelText, { size: 18 })), { width: wTitle })}
-      ${makeCell(makePara(makeRun(isReading ? 'மாணவர்:' : '', { size: 16, color: '575A5D' }), { align: 'right' }), { width: wRole })}
+      ${makeCell(makePara(makeRun(isReading ? labels.student : '', { size: 16, color: '575A5D' }), { align: 'right' }), { width: wRole })}
       ${useAuxiliaryClassroom ? makeCell(makePara(makeRun(auxVal, { bold: true, size: 17 })), { width: wAux }) : ''}
       ${makeCell(makePara(makeRun(mainVal, { bold: true, size: 17 })), { width: wMain })}
     </w:tr>`)
   })
 
-  // Section 2: Ministry (#BE8900)
+  // Section 2: Ministry (#BE8900) - banner limited to Time + Title columns
   rows.push(`<w:tr>
-    ${makeCell(makePara(makeRun(workbook.sections?.ministry?.title || 'ஊழியத்தை நன்றாகச் செய்யுங்கள்', { bold: true, size: 18, color: 'FFFFFF' })), { width: wTime + wTitle + wRole, gridSpan: 3, fill: 'BE8900', borderBottom: 'BE8900', borderBottomSz: 6 })}
-    ${useAuxiliaryClassroom ? makeCell(makePara(makeRun('துணை வகுப்பு', { bold: true, size: 16, color: '575A5D' }), { align: 'center' }), { width: wAux, borderBottom: 'BE8900', borderBottomSz: 6 }) : ''}
-    ${makeCell(makePara(makeRun('மெயின் ஹால்', { bold: true, size: 16, color: '575A5D' }), { align: 'center' }), { width: wMain, borderBottom: 'BE8900', borderBottomSz: 6 })}
+    ${makeCell(makePara(makeRun(workbook.sections?.ministry?.title || labels.ministryDefault, { bold: true, size: 18, color: 'FFFFFF' })), { width: wTime + wTitle, gridSpan: 2, fill: 'BE8900', borderBottom: 'BE8900', borderBottomSz: 6 })}
+    ${makeCell(makePara(''), { width: wRole, borderBottom: 'BE8900', borderBottomSz: 6 })}
+    ${useAuxiliaryClassroom ? makeCell(makePara(makeRun(labels.auxHall, { bold: true, size: 16, color: '575A5D' }), { align: 'center' }), { width: wAux, borderBottom: 'BE8900', borderBottomSz: 6 }) : ''}
+    ${makeCell(makePara(useAuxiliaryClassroom ? makeRun(labels.mainHall, { bold: true, size: 16, color: '575A5D' }) : '', { align: 'center' }), { width: wMain, borderBottom: 'BE8900', borderBottomSz: 6 })}
   </w:tr>`)
 
   ;(workbook.sections?.ministry?.parts || []).forEach((part, idx) => {
-    const labelText = `${part.part_number !== null ? `${part.part_number}. ` : ''}${part.title}${part.duration_minutes ? ` (${part.duration_minutes} நிமி.)` : ''}`
+    const labelText = `${part.part_number !== null ? `${part.part_number}. ` : ''}${part.title}${part.duration_minutes ? ` (${part.duration_minutes} ${labels.min})` : ''}`
     const needsAssist = partNeedsAssistant(part)
     const mSlot = a.ministry?.[idx] || {}
     const mainVal = formatMinistrySlot(mSlot.mainStudent, mSlot.mainAssistant, needsAssist)
@@ -170,26 +175,27 @@ function buildWeekRowsXml({
     rows.push(`<w:tr>
       ${makeCell(makePara(makeRun(timings?.ministry?.[idx] || '0:00', { bold: true, size: 16, color: '575A5D' })), { width: wTime })}
       ${makeCell(makePara(makeRun(labelText, { size: 18 })), { width: wTitle })}
-      ${makeCell(makePara(makeRun(needsAssist ? 'மாணவர் / உதவியாளர்:' : 'மாணவர்:', { size: 15, color: '575A5D' }), { align: 'right' }), { width: wRole })}
+      ${makeCell(makePara(makeRun(needsAssist ? labels.studentAssistant : labels.student, { size: 15, color: '575A5D' }), { align: 'right' }), { width: wRole })}
       ${useAuxiliaryClassroom ? makeCell(makePara(makeRun(auxVal, { bold: true, size: 17 })), { width: wAux }) : ''}
       ${makeCell(makePara(makeRun(mainVal, { bold: true, size: 17 })), { width: wMain })}
     </w:tr>`)
   })
 
-  // Section 3: Living (#7E0024)
+  // Section 3: Living (#7E0024) - banner limited to Time + Title columns
   rows.push(`<w:tr>
-    ${makeCell(makePara(makeRun(workbook.sections?.living?.title || 'கிறிஸ்தவர்களாக வாழுங்கள்', { bold: true, size: 18, color: 'FFFFFF' })), { width: wTime + wTitle + wRole + wAux + wMain, gridSpan: totalCols, fill: '7E0024', borderBottom: '7E0024', borderBottomSz: 6 })}
+    ${makeCell(makePara(makeRun(workbook.sections?.living?.title || labels.livingDefault, { bold: true, size: 18, color: 'FFFFFF' })), { width: wTime + wTitle, gridSpan: 2, fill: '7E0024', borderBottom: '7E0024', borderBottomSz: 6 })}
+    ${makeCell(makePara(''), { width: wRole + wAux + wMain, gridSpan: totalCols - 2, borderBottom: '7E0024', borderBottomSz: 6 })}
   </w:tr>`)
 
   // Middle Song
   rows.push(`<w:tr>
     ${makeCell(makePara(makeRun(timings?.middleSong || '0:00', { bold: true, size: 16, color: '575A5D' })), { width: wTime })}
-    ${makeCell(makePara(makeRun(`பாட்டு ${workbook.songs?.middle ?? '-'}`, { bold: true, size: 18 })), { width: wTitle + wRole + wAux + wMain, gridSpan: totalCols - 1 })}
+    ${makeCell(makePara(makeRun(`${labels.song} ${workbook.songs?.middle ?? '-'}`, { bold: true, size: 18 })), { width: wTitle + wRole + wAux + wMain, gridSpan: totalCols - 1 })}
   </w:tr>`)
 
   const lParts = workbook.sections?.living?.parts || []
   lParts.forEach((part, idx) => {
-    const labelText = `${part.part_number !== null ? `${part.part_number}. ` : ''}${part.title}${part.duration_minutes ? ` (${part.duration_minutes} நிமி.)` : ''}`
+    const labelText = `${part.part_number !== null ? `${part.part_number}. ` : ''}${part.title}${part.duration_minutes ? ` (${part.duration_minutes} ${labels.min})` : ''}`
     const isCbs = isBibleStudyPart(part, idx, lParts.length)
     const lSlot = a.living?.[idx] || {}
     const assigneeVal = isCbs ? formatBibleStudySlot(lSlot.conductor, lSlot.reader) : (lSlot.assignee || '')
@@ -197,7 +203,7 @@ function buildWeekRowsXml({
     rows.push(`<w:tr>
       ${makeCell(makePara(makeRun(timings?.living?.[idx] || '0:00', { bold: true, size: 16, color: '575A5D' })), { width: wTime })}
       ${makeCell(makePara(makeRun(labelText, { size: 18 })), { width: wTitle })}
-      ${makeCell(makePara(makeRun(isCbs ? 'நடத்துபவர்/வாசிப்பவர்:' : '', { size: 15, color: '575A5D' }), { align: 'right' }), { width: wRole })}
+      ${makeCell(makePara(makeRun(isCbs ? labels.conductorReader : '', { size: 15, color: '575A5D' }), { align: 'right' }), { width: wRole })}
       ${makeCell(makePara(makeRun(assigneeVal, { bold: true, size: 17 })), { width: wAux + wMain, gridSpan: useAuxiliaryClassroom ? 2 : 1 })}
     </w:tr>`)
   })
@@ -205,14 +211,14 @@ function buildWeekRowsXml({
   // Concluding Comments
   rows.push(`<w:tr>
     ${makeCell(makePara(makeRun(timings?.concludingComments || '0:00', { bold: true, size: 16, color: '575A5D' })), { width: wTime })}
-    ${makeCell(makePara(makeRun(`முடிவான குறிப்புகள் (${workbook.concluding_comments_minutes ?? 3} நிமி.)`, { size: 18 })), { width: wTitle + wRole + wAux + wMain, gridSpan: totalCols - 1 })}
+    ${makeCell(makePara(makeRun(`${labels.concludingComments} (${workbook.concluding_comments_minutes ?? 3} ${labels.min})`, { size: 18 })), { width: wTitle + wRole + wAux + wMain, gridSpan: totalCols - 1 })}
   </w:tr>`)
 
   // Closing Song + Prayer
   rows.push(`<w:tr>
     ${makeCell(makePara(makeRun(timings?.closingSong || '0:00', { bold: true, size: 16, color: '575A5D' })), { width: wTime, borderBottom: '575A5D', borderBottomSz: 12 })}
-    ${makeCell(makePara(makeRun(`பாட்டு ${workbook.songs?.closing ?? '-'}`, { bold: true, size: 18 })), { width: wTitle, borderBottom: '575A5D', borderBottomSz: 12 })}
-    ${makeCell(makePara(makeRun('ஜெபம்:', { size: 16, color: '575A5D' }), { align: 'right' }), { width: wRole, borderBottom: '575A5D', borderBottomSz: 12 })}
+    ${makeCell(makePara(makeRun(`${labels.song} ${workbook.songs?.closing ?? '-'}`, { bold: true, size: 18 })), { width: wTitle, borderBottom: '575A5D', borderBottomSz: 12 })}
+    ${makeCell(makePara(makeRun(labels.prayer, { size: 16, color: '575A5D' }), { align: 'right' }), { width: wRole, borderBottom: '575A5D', borderBottomSz: 12 })}
     ${makeCell(makePara(makeRun(a.closingPrayer || '', { bold: true, size: 18 })), { width: wAux + wMain, gridSpan: useAuxiliaryClassroom ? 2 : 1, borderBottom: '575A5D', borderBottomSz: 12 })}
   </w:tr>`)
 
@@ -240,8 +246,10 @@ export async function downloadS140Docx({
   issueTitle,
   congregationName,
   weeks,
-  useAuxiliaryClassroom = false
+  useAuxiliaryClassroom = false,
+  language = 'TL'
 }) {
+  const labels = getOclmLabels(language)
   const response = await fetch('/S-140_TL.docx')
   if (!response.ok) {
     throw new Error(`Failed to fetch /S-140_TL.docx: ${response.statusText}`)
@@ -261,8 +269,8 @@ export async function downloadS140Docx({
     <w:tblPr><w:tblW w:w="9630" w:type="dxa"/></w:tblPr>
     <w:tblGrid><w:gridCol w:w="4815"/><w:gridCol w:w="4815"/></w:tblGrid>
     <w:tr>
-      ${makeCell(makePara(makeRun(congregationName || 'சபை', { bold: true, size: 24, color: '111111' })), { width: 4815, borderBottom: '575A5D', borderBottomSz: 12 })}
-      ${makeCell(makePara(makeRun('வார நாள் கூட்டத்திற்கான அட்டவணை', { bold: true, size: 22, color: '575A5D' }), { align: 'right' }), { width: 4815, borderBottom: '575A5D', borderBottomSz: 12 })}
+      ${makeCell(makePara(makeRun(congregationName || 'Congregation', { bold: true, size: 24, color: '111111' })), { width: 4815, borderBottom: '575A5D', borderBottomSz: 12 })}
+      ${makeCell(makePara(makeRun(labels.headerTitle, { bold: true, size: 22, color: '575A5D' }), { align: 'right' }), { width: 4815, borderBottom: '575A5D', borderBottomSz: 12 })}
     </w:tr>
   </w:tbl>`
 
@@ -273,7 +281,8 @@ export async function downloadS140Docx({
       workbook: w.workbook,
       timings: w.timings,
       assignments: w.assignments,
-      useAuxiliaryClassroom
+      useAuxiliaryClassroom,
+      language
     }))
     // Page break after every 2 weeks (matches standard S-140 2-weeks-per-page layout)
     if (idx % 2 === 1 && idx < weeks.length - 1) {

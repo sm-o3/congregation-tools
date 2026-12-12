@@ -107,26 +107,46 @@ html.theme-glass-dark .v-application.v-theme--dark {
 html.theme-glass-light .v-theme--light .v-card:not(.v-card--variant-tonal):not([class*="bg-"]),
 html.theme-glass-light .v-theme--light .v-app-bar,
 html.theme-glass-light .v-theme--light .v-navigation-drawer,
-html.theme-glass-light .v-theme--light .v-expansion-panel,
-html.theme-glass-light .v-overlay__content > .v-card,
-html.theme-glass-light .v-overlay__content > .v-list {
-  background-color: rgba(var(--app-surface-rgb-light, 255, 255, 255), 0.65) !important;
+html.theme-glass-light .v-theme--light .v-expansion-panel {
+  background-color: rgba(var(--app-surface-rgb-light, 255, 255, 255), 0.72) !important;
   -webkit-backdrop-filter: blur(18px) saturate(165%);
   backdrop-filter: blur(18px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  border: 1px solid rgba(255, 255, 255, 0.58) !important;
   box-shadow: 0 8px 32px rgba(15, 23, 42, 0.08) !important;
+}
+
+html.theme-glass-light .v-overlay.v-theme--light .v-overlay__content > .v-card,
+html.theme-glass-light .v-overlay.v-theme--light .v-overlay__content > .v-list,
+html.theme-glass-light .v-overlay__content > .v-card.v-theme--light,
+html.theme-glass-light .v-overlay__content > .v-list.v-theme--light {
+  background-color: rgba(var(--app-surface-rgb-light, 255, 255, 255), 0.92) !important;
+  color: var(--app-text-light, #0F172A) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.16) !important;
 }
 
 html.theme-glass-dark .v-theme--dark .v-card:not(.v-card--variant-tonal):not([class*="bg-"]),
 html.theme-glass-dark .v-theme--dark .v-app-bar,
 html.theme-glass-dark .v-theme--dark .v-navigation-drawer,
-html.theme-glass-dark .v-theme--dark .v-expansion-panel,
-html.theme-glass-dark .v-overlay__content > .v-card,
-html.theme-glass-dark .v-overlay__content > .v-list {
-  background-color: rgba(var(--app-surface-rgb-dark, 19, 27, 46), 0.62) !important;
+html.theme-glass-dark .v-theme--dark .v-expansion-panel {
+  background-color: rgba(var(--app-surface-rgb-dark, 19, 27, 46), 0.68) !important;
   -webkit-backdrop-filter: blur(18px) saturate(165%);
   backdrop-filter: blur(18px) saturate(165%);
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35) !important;
+}
+
+html.theme-glass-dark .v-overlay.v-theme--dark .v-overlay__content > .v-card,
+html.theme-glass-dark .v-overlay.v-theme--dark .v-overlay__content > .v-list,
+html.theme-glass-dark .v-overlay__content > .v-card.v-theme--dark,
+html.theme-glass-dark .v-overlay__content > .v-list.v-theme--dark {
+  background-color: rgba(var(--app-surface-rgb-dark, 19, 27, 46), 0.92) !important;
+  color: var(--app-text-dark, #F1F5F9) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5) !important;
 }
 </style>

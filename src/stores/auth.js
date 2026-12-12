@@ -16,6 +16,7 @@ export const useAuthStore = defineStore('auth', () => {
     const userGroupId = ref(null)
     const congSettings = ref(null)
     const congregationName = ref('')
+    const oclmLanguage = ref('TL')
     const userPublisherId = ref(null)
     const userPublisherName = ref(null)
     const userPioneerType = ref(null)
@@ -367,8 +368,13 @@ export const useAuthStore = defineStore('auth', () => {
     const fetchCongSettings = async () => {
         try {
             const meetSnap = await getDoc(doc(db, 'settings', 'meetings'))
-            if (meetSnap.exists() && meetSnap.data().congregationName) {
-                congregationName.value = meetSnap.data().congregationName
+            if (meetSnap.exists()) {
+                if (meetSnap.data().congregationName) {
+                    congregationName.value = meetSnap.data().congregationName
+                }
+                if (meetSnap.data().oclmLanguage) {
+                    oclmLanguage.value = meetSnap.data().oclmLanguage
+                }
             }
 
             const snap = await getDoc(doc(db, 'settings', 'congregation'))
@@ -376,6 +382,9 @@ export const useAuthStore = defineStore('auth', () => {
                 congSettings.value = snap.data()
                 if (snap.data().congregationName && !congregationName.value) {
                     congregationName.value = snap.data().congregationName
+                }
+                if (snap.data().oclmLanguage) {
+                    oclmLanguage.value = snap.data().oclmLanguage
                 }
             }
         } catch (err) {
@@ -628,6 +637,7 @@ export const useAuthStore = defineStore('auth', () => {
         userAccessExpiresAt,
         congSettings,
         congregationName,
+        oclmLanguage,
         loading,
         error,
         // Auth Getters

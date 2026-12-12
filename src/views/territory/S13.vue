@@ -506,6 +506,15 @@
           </v-form>
         </v-card-text>
         <v-card-actions class="pa-4 pt-0">
+          <v-btn
+            v-if="isEditingAssignment && canManage"
+            color="error"
+            variant="tonal"
+            prepend-icon="mdi-delete-outline"
+            @click="deleteFromEditDialog"
+          >
+            Delete
+          </v-btn>
           <v-spacer />
           <v-btn variant="text" @click="showAssignmentDialog = false">Cancel</v-btn>
           <v-btn color="primary" variant="flat" :loading="savingAssignment" @click="saveAssignment">
@@ -1014,15 +1023,25 @@ async function saveAssignment() {
 
 async function deleteAssignment(item) {
   const id = typeof item === 'string' ? item : item?.id
-  if (!id) return
-  if (!confirm(`Delete assignment of Territory #${item.terrNo} to ${item.assignedTo}?`)) return
+  if (!id) return false
+  if (!confirm(`Delete assignment of Territory #${item.terrNo} to ${item.assignedTo}?`)) return false
   try {
     await deleteDoc(doc(db, 'territoryAssignments', id))
     assignments.value = assignments.value.filter(a => a.id !== id)
     selectedAssignments.value = selectedAssignments.value.filter(selId => selId !== id)
+    return true
   } catch (err) {
     console.error('Error deleting assignment:', err)
     alert(`Failed to delete assignment: ${err?.message || 'Permission denied'}`)
+    return false
+  }
+}
+
+async function deleteFromEditDialog() {
+  if (!assignmentForm.value?.id) return
+  const deleted = await deleteAssignment(assignmentForm.value)
+  if (deleted) {
+    showAssignmentDialog.value = false
   }
 }
 

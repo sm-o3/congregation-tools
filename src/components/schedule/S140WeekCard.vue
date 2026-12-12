@@ -2,8 +2,8 @@
   <div class="s140-sheet">
     <!-- S-140 Header -->
     <div class="s140-top-header">
-      <div class="s140-cong-name">{{ congregationName || 'சபை' }}</div>
-      <div class="s140-doc-title">வார நாள் கூட்டத்திற்கான அட்டவணை</div>
+      <div class="s140-cong-name">{{ congregationName || 'Congregation' }}</div>
+      <div class="s140-doc-title">{{ labels.headerTitle }}</div>
     </div>
 
     <div class="s140-table-wrap">
@@ -16,7 +16,7 @@
               {{ workbook.week_title }}
               <span v-if="workbook.bible_reading"> | {{ workbook.bible_reading }}</span>
             </td>
-            <td class="s140-role-label">சேர்மன்:</td>
+            <td class="s140-role-label">{{ labels.chairman }}</td>
             <td class="s140-slot" :colspan="useAuxiliaryClassroom ? 2 : 1">
               <template v-if="editable && assignments">
                 <v-autocomplete
@@ -24,7 +24,7 @@
                   :items="elderAndMsItems"
                   item-title="name"
                   item-value="name"
-                  placeholder="சேர்மன்"
+                  :placeholder="labels.chairmanPlaceholder"
                   density="compact"
                   variant="underlined"
                   hide-details
@@ -40,7 +40,7 @@
           <tr v-if="useAuxiliaryClassroom" class="s140-meta-row">
             <td class="s140-time"></td>
             <td></td>
-            <td class="s140-role-label">துணை வகுப்பின் ஆலோசகர்:</td>
+            <td class="s140-role-label">{{ labels.auxCounselor }}</td>
             <td class="s140-slot" colspan="2">
               <template v-if="editable && assignments">
                 <v-autocomplete
@@ -48,7 +48,7 @@
                   :items="elderAndMsItems"
                   item-title="name"
                   item-value="name"
-                  placeholder="ஆலோசகர்"
+                  :placeholder="labels.counselorPlaceholder"
                   density="compact"
                   variant="underlined"
                   hide-details
@@ -63,8 +63,8 @@
           <!-- Opening Song & Prayer -->
           <tr>
             <td class="s140-time">{{ timings?.openingSong || '0:00' }}</td>
-            <td class="s140-part-title">பாட்டு {{ workbook.songs?.opening ?? '-' }}</td>
-            <td class="s140-role-label">ஜெபம்:</td>
+            <td class="s140-part-title">{{ labels.song }} {{ workbook.songs?.opening ?? '-' }}</td>
+            <td class="s140-role-label">{{ labels.prayer }}</td>
             <td class="s140-slot" :colspan="useAuxiliaryClassroom ? 2 : 1">
               <template v-if="editable && assignments">
                 <v-autocomplete
@@ -72,7 +72,7 @@
                   :items="baptizedBrotherItems"
                   item-title="name"
                   item-value="name"
-                  placeholder="ஜெபம்"
+                  :placeholder="labels.prayerPlaceholder"
                   density="compact"
                   variant="underlined"
                   hide-details
@@ -88,26 +88,27 @@
           <tr>
             <td class="s140-time">{{ timings?.openingComments || '0:05' }}</td>
             <td class="s140-part-title" :colspan="useAuxiliaryClassroom ? 4 : 3">
-              ஆரம்பக் குறிப்புகள் ({{ workbook.opening_comments_minutes ?? 1 }} நிமி.)
+              {{ labels.openingComments }} ({{ workbook.opening_comments_minutes ?? 1 }} {{ labels.min }})
             </td>
           </tr>
 
           <!-- Section 1: Treasures -->
           <tr class="s140-section-row">
-            <td colspan="3" class="s140-section-banner s140-treasures">
-              {{ workbook.sections?.treasures?.title || 'பைபிளில் இருக்கும் புதையல்கள்' }}
+            <td colspan="2" class="s140-section-banner s140-treasures">
+              {{ workbook.sections?.treasures?.title || labels.treasuresDefault }}
             </td>
-            <td v-if="useAuxiliaryClassroom" class="s140-hall-header">துணை வகுப்பு</td>
-            <td class="s140-hall-header">மெயின் ஹால்</td>
+            <td class="s140-hall-header"></td>
+            <td v-if="useAuxiliaryClassroom" class="s140-hall-header">{{ labels.auxHall }}</td>
+            <td class="s140-hall-header">{{ useAuxiliaryClassroom ? labels.mainHall : '' }}</td>
           </tr>
           <tr v-for="(part, idx) in (workbook.sections?.treasures?.parts || [])" :key="`t-${idx}`">
             <td class="s140-time">{{ timings?.treasures?.[idx] || '0:00' }}</td>
             <td class="s140-part-title">
               <span v-if="part.part_number !== null">{{ part.part_number }}. </span>{{ part.title }}
-              <span v-if="part.duration_minutes" class="s140-duration">({{ part.duration_minutes }} நிமி.)</span>
+              <span v-if="part.duration_minutes" class="s140-duration">({{ part.duration_minutes }} {{ labels.min }})</span>
             </td>
             <td class="s140-role-label">
-              {{ isTreasuresBibleReading(part, idx) ? 'மாணவர்:' : '' }}
+              {{ isTreasuresBibleReading(part, idx) ? labels.student : '' }}
             </td>
 
             <!-- Part 1 (10 min talk) -->
@@ -120,7 +121,7 @@
                     :items="elderAndMsItems"
                     item-title="name"
                     item-value="name"
-                    placeholder="பெயர்"
+                    :placeholder="labels.namePlaceholder"
                     density="compact"
                     variant="underlined"
                     hide-details
@@ -142,7 +143,7 @@
                     :items="elderAndMsItems"
                     item-title="name"
                     item-value="name"
-                    placeholder="பெயர்"
+                    :placeholder="labels.namePlaceholder"
                     density="compact"
                     variant="underlined"
                     hide-details
@@ -163,7 +164,7 @@
                     :items="brotherItems"
                     item-title="name"
                     item-value="name"
-                    placeholder="துணை வகுப்பு"
+                    :placeholder="labels.auxHall"
                     density="compact"
                     variant="underlined"
                     hide-details
@@ -180,7 +181,7 @@
                     :items="brotherItems"
                     item-title="name"
                     item-value="name"
-                    placeholder="மெயின் ஹால்"
+                    :placeholder="useAuxiliaryClassroom ? labels.mainHall : labels.namePlaceholder"
                     density="compact"
                     variant="underlined"
                     hide-details
@@ -195,20 +196,21 @@
 
           <!-- Section 2: Ministry -->
           <tr class="s140-section-row">
-            <td colspan="3" class="s140-section-banner s140-ministry">
-              {{ workbook.sections?.ministry?.title || 'ஊழியத்தை நன்றாகச் செய்யுங்கள்' }}
+            <td colspan="2" class="s140-section-banner s140-ministry">
+              {{ workbook.sections?.ministry?.title || labels.ministryDefault }}
             </td>
-            <td v-if="useAuxiliaryClassroom" class="s140-hall-header">துணை வகுப்பு</td>
-            <td class="s140-hall-header">மெயின் ஹால்</td>
+            <td class="s140-hall-header"></td>
+            <td v-if="useAuxiliaryClassroom" class="s140-hall-header">{{ labels.auxHall }}</td>
+            <td class="s140-hall-header">{{ useAuxiliaryClassroom ? labels.mainHall : '' }}</td>
           </tr>
           <tr v-for="(part, idx) in (workbook.sections?.ministry?.parts || [])" :key="`m-${idx}`">
             <td class="s140-time">{{ timings?.ministry?.[idx] || '0:00' }}</td>
             <td class="s140-part-title">
               <span v-if="part.part_number !== null">{{ part.part_number }}. </span>{{ part.title }}
-              <span v-if="part.duration_minutes" class="s140-duration">({{ part.duration_minutes }} நிமி.)</span>
+              <span v-if="part.duration_minutes" class="s140-duration">({{ part.duration_minutes }} {{ labels.min }})</span>
             </td>
             <td class="s140-role-label">
-              {{ partNeedsAssistant(part) ? 'மாணவர் / உதவியாளர்:' : 'மாணவர்:' }}
+              {{ partNeedsAssistant(part) ? labels.studentAssistant : labels.student }}
             </td>
 
             <!-- Auxiliary Class Ministry Slot -->
@@ -220,7 +222,7 @@
                     :items="getMinistryStudentItems(part)"
                     item-title="name"
                     item-value="name"
-                    placeholder="மாணவர்"
+                    :placeholder="labels.studentPlaceholder"
                     density="compact"
                     variant="underlined"
                     hide-details
@@ -233,7 +235,7 @@
                     :items="publisherItems"
                     item-title="name"
                     item-value="name"
-                    placeholder="உதவியாளர்"
+                    :placeholder="labels.assistantPlaceholder"
                     density="compact"
                     variant="underlined"
                     hide-details
@@ -256,7 +258,7 @@
                     :items="getMinistryStudentItems(part)"
                     item-title="name"
                     item-value="name"
-                    placeholder="மாணவர்"
+                    :placeholder="labels.studentPlaceholder"
                     density="compact"
                     variant="underlined"
                     hide-details
@@ -269,7 +271,7 @@
                     :items="publisherItems"
                     item-title="name"
                     item-value="name"
-                    placeholder="உதவியாளர்"
+                    :placeholder="labels.assistantPlaceholder"
                     density="compact"
                     variant="underlined"
                     hide-details
@@ -286,24 +288,25 @@
 
           <!-- Section 3: Living as Christians -->
           <tr class="s140-section-row">
-            <td :colspan="useAuxiliaryClassroom ? 5 : 4" class="s140-section-banner s140-living">
-              {{ workbook.sections?.living?.title || 'கிறிஸ்தவர்களாக வாழுங்கள்' }}
+            <td colspan="2" class="s140-section-banner s140-living">
+              {{ workbook.sections?.living?.title || labels.livingDefault }}
             </td>
+            <td :colspan="useAuxiliaryClassroom ? 3 : 2" class="s140-hall-header"></td>
           </tr>
           <tr>
             <td class="s140-time">{{ timings?.middleSong || '0:00' }}</td>
             <td class="s140-part-title" :colspan="useAuxiliaryClassroom ? 4 : 3">
-              பாட்டு {{ workbook.songs?.middle ?? '-' }}
+              {{ labels.song }} {{ workbook.songs?.middle ?? '-' }}
             </td>
           </tr>
           <tr v-for="(part, idx) in (workbook.sections?.living?.parts || [])" :key="`l-${idx}`">
             <td class="s140-time">{{ timings?.living?.[idx] || '0:00' }}</td>
             <td class="s140-part-title">
               <span v-if="part.part_number !== null">{{ part.part_number }}. </span>{{ part.title }}
-              <span v-if="part.duration_minutes" class="s140-duration">({{ part.duration_minutes }} நிமி.)</span>
+              <span v-if="part.duration_minutes" class="s140-duration">({{ part.duration_minutes }} {{ labels.min }})</span>
             </td>
             <td class="s140-role-label">
-              {{ isBibleStudyPart(part, idx, (workbook.sections?.living?.parts || []).length) ? 'நடத்துபவர்/வாசிப்பவர்:' : '' }}
+              {{ isBibleStudyPart(part, idx, (workbook.sections?.living?.parts || []).length) ? labels.conductorReader : '' }}
             </td>
             <td class="s140-slot" :colspan="useAuxiliaryClassroom ? 2 : 1">
               <template v-if="editable && assignments?.living?.[idx]">
@@ -314,7 +317,7 @@
                       :items="elderAndMsItems"
                       item-title="name"
                       item-value="name"
-                      placeholder="நடத்துபவர்"
+                      :placeholder="labels.conductorPlaceholder"
                       density="compact"
                       variant="underlined"
                       hide-details
@@ -326,7 +329,7 @@
                       :items="baptizedBrotherItems"
                       item-title="name"
                       item-value="name"
-                      placeholder="வாசிப்பவர்"
+                      :placeholder="labels.readerPlaceholder"
                       density="compact"
                       variant="underlined"
                       hide-details
@@ -341,7 +344,7 @@
                   :items="getLivingPartItems(part)"
                   item-title="name"
                   item-value="name"
-                  placeholder="பெயர்"
+                  :placeholder="labels.namePlaceholder"
                   density="compact"
                   variant="underlined"
                   hide-details
@@ -362,13 +365,13 @@
           <tr>
             <td class="s140-time">{{ timings?.concludingComments || '0:00' }}</td>
             <td class="s140-part-title" :colspan="useAuxiliaryClassroom ? 4 : 3">
-              முடிவான குறிப்புகள் ({{ workbook.concluding_comments_minutes ?? 3 }} நிமி.)
+              {{ labels.concludingComments }} ({{ workbook.concluding_comments_minutes ?? 3 }} {{ labels.min }})
             </td>
           </tr>
           <tr>
             <td class="s140-time">{{ timings?.closingSong || '0:00' }}</td>
-            <td class="s140-part-title">பாட்டு {{ workbook.songs?.closing ?? '-' }}</td>
-            <td class="s140-role-label">ஜெபம்:</td>
+            <td class="s140-part-title">{{ labels.song }} {{ workbook.songs?.closing ?? '-' }}</td>
+            <td class="s140-role-label">{{ labels.prayer }}</td>
             <td class="s140-slot" :colspan="useAuxiliaryClassroom ? 2 : 1">
               <template v-if="editable && assignments">
                 <v-autocomplete
@@ -376,7 +379,7 @@
                   :items="baptizedBrotherItems"
                   item-title="name"
                   item-value="name"
-                  placeholder="ஜெபம்"
+                  :placeholder="labels.prayerPlaceholder"
                   density="compact"
                   variant="underlined"
                   hide-details
@@ -395,6 +398,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { getOclmLabels } from '@/utils/oclmI18n'
 
 const props = defineProps({
   workbook: { type: Object, required: true },
@@ -403,8 +407,11 @@ const props = defineProps({
   useAuxiliaryClassroom: { type: Boolean, default: false },
   assignments: { type: Object, default: null },
   editable: { type: Boolean, default: false },
-  publishers: { type: Array, default: () => [] }
+  publishers: { type: Array, default: () => [] },
+  language: { type: String, default: 'TL' }
 })
+
+const labels = computed(() => getOclmLabels(props.language))
 
 const publisherItems = computed(() => {
   return [...props.publishers]

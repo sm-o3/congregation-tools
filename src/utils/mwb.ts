@@ -1,4 +1,4 @@
-export type MwbLanguage = "E" | "TL";
+export type MwbLanguage = "E" | "TL" | "ML" | "KA" | "TU" | "HI";
 
 export interface MwbPart {
   part_number: number | null;

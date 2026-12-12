@@ -84,6 +84,21 @@
                     :readonly="!authStore.isAdmin"
                     class="mb-4"
                   />
+
+                  <v-select
+                    v-model="settings.oclmLanguage"
+                    :items="OCLM_LANGUAGES"
+                    item-title="title"
+                    item-value="code"
+                    label="OCLM Workbook & S-140 Language"
+                    prepend-icon="mdi-translate"
+                    variant="outlined"
+                    :disabled="savingSettings || !authStore.isAdmin"
+                    :readonly="!authStore.isAdmin"
+                    hint="Used for fetching OCLM workbooks, Schedule, S-140, and DOCX export"
+                    persistent-hint
+                    class="mb-4"
+                  />
                   
                   <v-text-field
                     v-model="settings.midweekMeetingTime"
@@ -1406,6 +1421,7 @@ import { useTheme } from 'vuetify'
 import { collection, getDocs, doc, getDoc, setDoc, deleteDoc, serverTimestamp, Timestamp, query, where } from 'firebase/firestore'
 import { db } from '@/config/firebase'
 import { useAuthStore } from '@/stores/auth'
+import { OCLM_LANGUAGES } from '@/utils/oclmI18n'
 
 import { logActivity } from '@/utils/logging'
 import {
@@ -1421,7 +1437,7 @@ const activeTab = ref('congregation')
 
 // --- CONGREGATION SETTINGS LOGIC ---
 const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const settings = ref({ congregationName: '', midweekMeetingDay: 'Thursday', midweekMeetingTime: '18:30', weekendMeetingTime: '10:30', useAuxiliaryClassroom: false })
+const settings = ref({ congregationName: '', midweekMeetingDay: 'Thursday', midweekMeetingTime: '18:30', weekendMeetingTime: '10:30', useAuxiliaryClassroom: false, oclmLanguage: 'TL' })
 const loadingSettings = ref(true)
 const savingSettings = ref(false)
 const settingsError = ref(null)
@@ -1457,7 +1473,8 @@ const saveSettings = async () => {
       midweekMeetingDay: settings.value.midweekMeetingDay || 'Thursday',
       midweekMeetingTime: settings.value.midweekMeetingTime || '18:30',
       weekendMeetingTime: settings.value.weekendMeetingTime || '10:30',
-      useAuxiliaryClassroom: !!settings.value.useAuxiliaryClassroom
+      useAuxiliaryClassroom: !!settings.value.useAuxiliaryClassroom,
+      oclmLanguage: settings.value.oclmLanguage || 'TL'
     }, { merge: true })
     if (authStore.setCongregationName) {
       authStore.setCongregationName(settings.value.congregationName || '')

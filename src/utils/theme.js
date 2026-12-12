@@ -127,6 +127,12 @@ export function applyTheme(vuetifyTheme, config) {
   if (config.dark?.primary) {
     document.documentElement.style.setProperty('--app-primary-rgb-dark', hexToRgbTriplet(config.dark.primary, '129, 140, 248'))
   }
+  if (config.light?.accent) {
+    document.documentElement.style.setProperty('--app-accent-light', config.light.accent)
+  }
+  if (config.dark?.accent) {
+    document.documentElement.style.setProperty('--app-accent-dark', config.dark.accent)
+  }
 
   document.documentElement.classList.toggle('theme-glass-light', Boolean(config.light?.glass))
   document.documentElement.classList.toggle('theme-glass-dark', Boolean(config.dark?.glass))
