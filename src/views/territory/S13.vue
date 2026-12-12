@@ -151,9 +151,11 @@
             :search="assignedSearch"
             :loading="loadingAssignments"
             hover
-            show-select
+            :show-select="canManage"
             class="elevation-0"
+            :class="{ 'clickable-rows': canManage }"
             item-value="id"
+            @click:row="handleAssignmentRowClick"
           >
             <!-- Terr.No Slot -->
             <template v-slot:item.terrNo="{ item }">
@@ -218,29 +220,6 @@
               </span>
             </template>
 
-            <!-- Actions Slot -->
-            <template v-slot:item.actions="{ item }">
-              <div class="d-flex align-center ga-1">
-                <v-btn
-                  v-if="canManage"
-                  icon="mdi-pencil-outline"
-                  size="x-small"
-                  variant="text"
-                  color="primary"
-                  title="Edit Assignment"
-                  @click="openEditAssignmentDialog(item)"
-                />
-                <v-btn
-                  v-if="canManage"
-                  icon="mdi-delete-outline"
-                  size="x-small"
-                  variant="text"
-                  color="error"
-                  title="Delete"
-                  @click="deleteAssignment(item)"
-                />
-              </div>
-            </template>
           </v-data-table>
         </v-card>
       </v-window-item>
@@ -760,12 +739,11 @@ const allAssignedColumns = [
   { key: 'dateCompleted', title: 'Date Completed', sortable: true },
   { key: 'status', title: 'Status', sortable: true },
   { key: 'lastCompletedBefore', title: 'Last Completed Before', sortable: true },
-  { key: 'notes', title: 'Notes', sortable: false },
-  { key: 'actions', title: 'Actions', sortable: false }
+  { key: 'notes', title: 'Notes', sortable: false }
 ]
 
 const visibleColumns = ref([
-  'terrNo', 'seq', 'assignedTo', 'dateAssigned', 'dateCompleted', 'status', 'lastCompletedBefore', 'notes', 'actions'
+  'terrNo', 'seq', 'assignedTo', 'dateAssigned', 'dateCompleted', 'status', 'lastCompletedBefore', 'notes'
 ])
 
 const isColumnVisible = (key) => visibleColumns.value.includes(key)
@@ -855,10 +833,10 @@ async function loadTerritories() {
   try {
     const snap = await getDocs(collection(db, 'territories'))
     territories.value = snap.docs.map(doc => ({
+      ...doc.data(),
       id: doc.id,
       saving: false,
-      uploading: false,
-      ...doc.data()
+      uploading: false
     }))
   } catch (err) {
     console.error('Error loading territories:', err)
@@ -870,8 +848,8 @@ async function loadAssignments() {
   try {
     const snap = await getDocs(collection(db, 'territoryAssignments'))
     assignments.value = snap.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
+      ...doc.data(),
+      id: doc.id
     }))
   } catch (err) {
     console.error('Error loading assignments:', err)
@@ -900,6 +878,12 @@ async function loadGroups() {
 }
 
 // --- ASSIGNED LIST TAB ACTIONS ---
+function handleAssignmentRowClick(e, { item }) {
+  if (!canManage.value) return
+  if (e?.target?.closest?.('.v-selection-control')) return
+  openEditAssignmentDialog(item)
+}
+
 function openAddAssignmentDialog() {
   isEditingAssignment.value = false
   const defaultDate = new Date().toISOString().substring(0, 10)
@@ -989,18 +973,18 @@ async function saveAssignment() {
   savingAssignment.value = true
   try {
     const sy = calculateServiceYear(assignmentForm.value.dateAssigned)
+    const { id: existingId, ...formWithoutId } = assignmentForm.value
     const payload = {
-      ...assignmentForm.value,
+      ...formWithoutId,
       seq: parseInt(assignmentForm.value.seq, 10) || 1,
       serviceYear: sy,
       updatedAt: serverTimestamp()
     }
 
-    if (isEditingAssignment.value && assignmentForm.value.id) {
-      const { id, ...data } = payload
-      await updateDoc(doc(db, 'territoryAssignments', id), data)
-      const idx = assignments.value.findIndex(a => a.id === id)
-      if (idx !== -1) assignments.value[idx] = { id, ...data }
+    if (isEditingAssignment.value && existingId) {
+      await updateDoc(doc(db, 'territoryAssignments', existingId), payload)
+      const idx = assignments.value.findIndex(a => a.id === existingId)
+      if (idx !== -1) assignments.value[idx] = { id: existingId, ...payload }
     } else {
       payload.createdAt = serverTimestamp()
       const docRef = await addDoc(collection(db, 'territoryAssignments'), payload)
@@ -1438,6 +1422,10 @@ function exportS13Excel() {
 .cell-date {
   font-size: 0.78rem;
   height: 24px;
+}
+
+.clickable-rows :deep(tbody tr) {
+  cursor: pointer;
 }
 
 /* Print Rules */
