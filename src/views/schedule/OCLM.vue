@@ -206,7 +206,7 @@
         <v-card class="rounded-xl border-thin overflow-hidden" elevation="1">
           <v-card-title class="d-flex align-center bg-surface-variant py-3 px-4 text-subtitle-1 font-weight-bold flex-wrap ga-2">
             <v-icon icon="mdi-notebook-outline" class="mr-2" color="primary" />
-            OCLM Workbooks (தமிழ்) - Service Year {{ selectedServiceYear - 1 }}-{{ selectedServiceYear }}
+            OCLM Workbooks - Service Year {{ selectedServiceYear - 1 }}-{{ selectedServiceYear }}
             <v-spacer />
             <v-progress-circular v-if="loadingWorkbooks" indeterminate size="20" width="2" color="primary" class="mr-2" />
             <v-chip size="small" color="primary" variant="tonal" class="font-weight-bold">
