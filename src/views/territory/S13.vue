@@ -222,6 +222,7 @@
             <template v-slot:item.actions="{ item }">
               <div class="d-flex align-center ga-1">
                 <v-btn
+                  v-if="canManage"
                   icon="mdi-pencil-outline"
                   size="x-small"
                   variant="text"
@@ -1028,26 +1029,31 @@ async function saveAssignment() {
 }
 
 async function deleteAssignment(item) {
+  const id = typeof item === 'string' ? item : item?.id
+  if (!id) return
   if (!confirm(`Delete assignment of Territory #${item.terrNo} to ${item.assignedTo}?`)) return
   try {
-    await deleteDoc(doc(db, 'territoryAssignments', item.id))
-    assignments.value = assignments.value.filter(a => a.id !== item.id)
+    await deleteDoc(doc(db, 'territoryAssignments', id))
+    assignments.value = assignments.value.filter(a => a.id !== id)
+    selectedAssignments.value = selectedAssignments.value.filter(selId => selId !== id)
   } catch (err) {
     console.error('Error deleting assignment:', err)
-    alert('Failed to delete assignment.')
+    alert(`Failed to delete assignment: ${err?.message || 'Permission denied'}`)
   }
 }
 
 async function deleteSelectedAssignments() {
+  if (selectedAssignments.value.length === 0) return
   if (!confirm(`Delete ${selectedAssignments.value.length} selected assignments?`)) return
   try {
-    const promises = selectedAssignments.value.map(id => deleteDoc(doc(db, 'territoryAssignments', id)))
+    const idsToDelete = [...selectedAssignments.value]
+    const promises = idsToDelete.map(id => deleteDoc(doc(db, 'territoryAssignments', id)))
     await Promise.all(promises)
-    assignments.value = assignments.value.filter(a => !selectedAssignments.value.includes(a.id))
+    assignments.value = assignments.value.filter(a => !idsToDelete.includes(a.id))
     selectedAssignments.value = []
   } catch (err) {
     console.error('Error deleting assignments:', err)
-    alert('Failed to delete selected assignments.')
+    alert(`Failed to delete selected assignments: ${err?.message || 'Permission denied'}`)
   }
 }
 

@@ -229,22 +229,26 @@
                     />
 
                     <v-select
-                      v-model="congSettings.territoryAssistantUid"
-                      :items="allQualifiedList"
-                      item-title="displayName"
-                      item-value="uid"
-                      label="Territory Assistant"
+                      v-model="congSettings.territoryAssistants"
+                      :items="activePublishersSortedByFamily"
+                      item-title="displayLabel"
+                      item-value="id"
+                      label="Territory Assistants"
                       variant="outlined"
                       density="comfortable"
+                      multiple
+                      chips
+                      closable-chips
                       clearable
                       class="mb-4"
-                      @update:model-value="updateName('territoryAssistant')"
+                      hint="Select one or more active publishers"
+                      persistent-hint
                     />
                   </template>
                   <template v-else>
                     <v-text-field :model-value="congSettings.accountsServant || 'Not assigned'" label="Accounts Servant" variant="outlined" density="comfortable" readonly disabled class="mb-4" />
                     <v-text-field :model-value="congSettings.territoryServant || 'Not assigned'" label="Territory Servant" variant="outlined" density="comfortable" readonly disabled class="mb-4" />
-                    <v-text-field :model-value="congSettings.territoryAssistant || 'Not assigned'" label="Territory Assistant" variant="outlined" density="comfortable" readonly disabled class="mb-4" />
+                    <v-text-field :model-value="(congSettings.territoryAssistantNames?.length ? congSettings.territoryAssistantNames.join(', ') : congSettings.territoryAssistant) || 'Not assigned'" label="Territory Assistants" variant="outlined" density="comfortable" readonly disabled class="mb-4" />
                   </template>
 
                   <v-divider class="my-4"></v-divider>
@@ -1475,6 +1479,7 @@ const congSettings = ref({
   accountsServant: '', accountsServantUid: null,
   territoryServant: '', territoryServantUid: null,
   territoryAssistant: '', territoryAssistantUid: null,
+  territoryAssistants: [], territoryAssistantNames: [],
   attendants: []
 })
 const publishers = ref([])
@@ -1482,6 +1487,22 @@ const loadingCong = ref(true)
 const savingCong = ref(false)
 const congError = ref(null)
 const congSuccessMsg = ref(null)
+
+const activePublishersSortedByFamily = computed(() => {
+  return [...publishers.value]
+    .filter(p => p.status !== 'Inactive' && p.role !== 'Inactive Publisher' && p.role !== 'Removed' && p.role !== 'Children')
+    .sort((a, b) => {
+      const familyA = (a.family || '').toLowerCase()
+      const familyB = (b.family || '').toLowerCase()
+      if (familyA !== familyB) return familyA.localeCompare(familyB)
+      return (a.name || '').localeCompare(b.name || '')
+    })
+    .map(p => ({
+      id: p.id,
+      name: p.name,
+      displayLabel: p.family ? `${p.name} (${p.family})` : p.name
+    }))
+})
 
 const brothersSortedByFamily = computed(() => {
   return [...publishers.value]
@@ -1509,6 +1530,14 @@ const loadCongSettings = async () => {
       const pubSnap = await getDocs(collection(db, 'publishers'))
       publishers.value = pubSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
     }
+
+    if ((!congSettings.value.territoryAssistants || congSettings.value.territoryAssistants.length === 0) && congSettings.value.territoryAssistant) {
+      const targetName = congSettings.value.territoryAssistant.trim().toLowerCase()
+      const matchedPub = publishers.value.find(p => p.name && p.name.trim().toLowerCase() === targetName)
+      if (matchedPub) {
+        congSettings.value.territoryAssistants = [matchedPub.id]
+      }
+    }
   } catch (err) { congError.value = 'Failed to load congregation settings.' }
   finally { loadingCong.value = false }
 }
@@ -1526,8 +1555,21 @@ const saveCongSettings = async () => {
     } else {
       congSettings.value.attendantNames = []
     }
+    if (congSettings.value.territoryAssistants && Array.isArray(congSettings.value.territoryAssistants)) {
+      congSettings.value.territoryAssistantNames = congSettings.value.territoryAssistants.map(id => {
+        const pub = publishers.value.find(p => p.id === id)
+        return pub ? pub.name : null
+      }).filter(Boolean)
+      congSettings.value.territoryAssistant = congSettings.value.territoryAssistantNames.join(', ')
+    } else {
+      congSettings.value.territoryAssistantNames = []
+      congSettings.value.territoryAssistant = ''
+    }
     const oldCong = { ...congSettings.value }
     await setDoc(doc(db, 'settings', 'congregation'), congSettings.value, { merge: true })
+    if (authStore.fetchCongSettings) {
+      await authStore.fetchCongSettings()
+    }
     await logActivity(authStore, 'Appointments Updated', 'Updated Congregation Appointments', null, null, oldCong, congSettings.value)
     congSuccessMsg.value = 'Appointments updated successfully.'
   } catch (err) { congError.value = 'Failed to save appointments.' }
@@ -1657,6 +1699,14 @@ const loadUsers = async () => {
     if (publishers.value.length === 0) {
       const pubSnap = await getDocs(collection(db, 'publishers'))
       publishers.value = pubSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+    }
+
+    if ((!congSettings.value.territoryAssistants || congSettings.value.territoryAssistants.length === 0) && congSettings.value.territoryAssistant) {
+      const targetName = congSettings.value.territoryAssistant.trim().toLowerCase()
+      const matchedPub = publishers.value.find(p => p.name && p.name.trim().toLowerCase() === targetName)
+      if (matchedPub) {
+        congSettings.value.territoryAssistants = [matchedPub.id]
+      }
     }
 
     const snap = await getDocs(collection(db, 'users'))

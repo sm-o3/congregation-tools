@@ -37,11 +37,15 @@ export const useAuthStore = defineStore('auth', () => {
             if (u.uid && u.uid === targetId) return true
             if (u.docId && u.docId === targetId) return true
             if (u.migratedFrom && u.migratedFrom === targetId) return true
+            if (userPublisherId.value && userPublisherId.value === targetId) return true
             if (u.email && typeof targetId === 'string' && u.email.toLowerCase() === targetId.toLowerCase()) return true
             if (u.displayName && typeof targetId === 'string' && u.displayName.trim().toLowerCase() === targetId.trim().toLowerCase()) return true
+            if (userPublisherName.value && typeof targetId === 'string' && userPublisherName.value.trim().toLowerCase() === targetId.trim().toLowerCase()) return true
         }
-        if (targetName && u.displayName && typeof targetName === 'string') {
-            if (u.displayName.trim().toLowerCase() === targetName.trim().toLowerCase()) return true
+        if (targetName && typeof targetName === 'string') {
+            const targetLower = targetName.trim().toLowerCase()
+            if (u.displayName && u.displayName.trim().toLowerCase() === targetLower) return true
+            if (userPublisherName.value && userPublisherName.value.trim().toLowerCase() === targetLower) return true
         }
         return false
     }
@@ -68,7 +72,28 @@ export const useAuthStore = defineStore('auth', () => {
 
     const isTerritoryAssistant = computed(() => {
         if (!congSettings.value) return false
-        return checkRoleMatch(congSettings.value.territoryAssistantUid, congSettings.value.territoryAssistant)
+        if (checkRoleMatch(congSettings.value.territoryAssistantUid, congSettings.value.territoryAssistant)) {
+            return true
+        }
+        const assistants = congSettings.value.territoryAssistants || []
+        const assistantNames = congSettings.value.territoryAssistantNames || []
+        const u = user.value
+        if (!u) return false
+
+        if (Array.isArray(assistants)) {
+            if (u.uid && assistants.includes(u.uid)) return true
+            if (u.docId && assistants.includes(u.docId)) return true
+            if (userPublisherId.value && assistants.includes(userPublisherId.value)) return true
+        }
+        if (Array.isArray(assistantNames)) {
+            const dName = u.displayName ? u.displayName.trim().toLowerCase() : ''
+            const pName = userPublisherName.value ? userPublisherName.value.trim().toLowerCase() : ''
+            if (assistantNames.some(n => typeof n === 'string' && (
+                (dName && n.trim().toLowerCase() === dName) ||
+                (pName && n.trim().toLowerCase() === pName)
+            ))) return true
+        }
+        return false
     })
 
     const resolveUserPublisher = async (name) => {
@@ -191,8 +216,8 @@ export const useAuthStore = defineStore('auth', () => {
     const canManageTerritory = computed(() => {
         if (isViewer.value) return false
         if (isAdmin.value) return true
-        if (isServiceOverseer.value && userSpiritualRole.value === 'Elder') return true
-        if (isTerritoryServant.value && (userSpiritualRole.value === 'Elder' || userSpiritualRole.value === 'Ministerial Servant')) return true
+        if (isServiceOverseer.value) return true
+        if (isTerritoryServant.value) return true
         if (isTerritoryAssistant.value) return true
         return false
     })
